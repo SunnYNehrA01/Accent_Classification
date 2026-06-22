@@ -1,0 +1,22 @@
+# PyTorch with CUDA 12.4 support (GPU Acceleration)
+--extra-index-url https://download.pytorch.org/whl/cu124
+torch
+torchvision
+torchaudio
+
+# Core Data & Math
+numpy
+pandas
+scipy
+
+# Machine Learning
+scikit-learn
+
+# Audio Processing (Upgraded for Python 3.13 fixes)
+librosa>=0.10.1
+setuptools
+
+# Visualization & Utilities
+tqdm
+matplotlib
+seaborn
