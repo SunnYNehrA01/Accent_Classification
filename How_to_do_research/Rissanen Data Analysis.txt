@@ -1,0 +1,1060 @@
+Measuring Question Complexity and Decomposability
+Recent work has shown that one effective way to answer complex questions is to decompose the complex question into simpler subquestions (IBM Watson; DecompRC; Perez et al. 2020). However, prior efforts lack a precise measure of question complexity, leaving open the following two questions:
+Which questions should be answered with/without decomposition?
+How “decomposable” is a given question? Namely, how much easier is a question to answer after decomposition?
+
+Thus, we propose a measure of the complexity of a distribution of questions, which enables us to quantitatively evaluate the complexity and decomposability of questions. In particular, we define the complexity of a distribution of questions in terms of Kolmogorov complexity: the length of the shortest program that maps each question to the correct answer. Since Kolmogorov complexity is uncomputable, we approximate it using techniques from Information Theory such as surplus description length and ϵsample complexity (see below or Cho’s note for details). Voita and Titov 2020 and Whitney et al. 2020 propose such measures as a way to evaluate representation quality, and we draw inspiration from this line of work by viewing the question as a representation of the answer, and evaluating the complexity of the function needed to produce the true answer given the question (i.e., the sample complexity needed for a function to map a question to its correct answer over a distribution of questions). The above measure of question complexity enables us to do the following:
+Order different distributions of questions by their complexity (curriculum). The ordering suggests which questions should be decomposed (complex questions) into what other kinds of questions (simpler questions).
+Measure how “decomposable” a question is, namely, how much simpler a question becomes to answer after decomposition. Such a measure enables us to evaluate when a question should be answered with or without decomposition.
+In this doc, we detail specific algorithms for computing the complexity of a distribution of questions.
+
+To measure the decomposability D of a question q, we use our measure of question complexity C as follows. We aim to measure how much the complexity of a question is reduced after decomposition, when we have access to sub-questions q1, q2, ... and their respective (gold/oracle) sub-answers a1, a2, ...:
+DN(q) = C(q) - C(q, (q1, a1), (q2, a2), ... (qN, aN)))
+In other words, we compare the quality of q as a representation of its answer against the quality of q with its sub-questions and sub-answers as the answer’s representation. D(q) then measures to what extent there is something to be gained from decomposition.
+
+Experiments
+We evaluate our above proposal in the following ways:
+Evaluating our measure of question complexity: We train neural network models on a variety of tasks where inputs have a natural, well-defined notion of complexity, and we compare the ranking of our complexity measure against the natural complexity ranking.
+Natural Language QA: CLEVR/GQA, Datasets from BREAK (HotpotQA, CLEVR-Humans, DROP?, NLVR2?, CWQ?, ComQA?), Natural Language Hints from Talmor et al. 2020.
+Measure empirical question complexity for the following distributions:
+Questions grouped by program length (should see highest correlation here)
+Questions grouped by question length
+Questions grouped by question family/type
+Measure question complexity on individual examples, and then check correlation of complexity with:
+Program length
+Question length
+Question family
+We can also estimate the complexity of a given function operation (i.e., “argmax over X and Y” or “X is less than Y”) by fitting a linear regressor that predicts the question’s complexity given the number of times each function operation of different types is used. We can then examine the learned weights (or estimate counterfactual complexity, by changing the input) to measure the complexity of individual function operations.
+Explicitly Compositional Tasks:
+Arithmetic, i.e., adding a list of N numbers. C(q) = number of arguments.
+DeepMind Mathematics task. C(q) = # or depth of primitive function applications needed to answer the question (essentially program length).
+ListOps: Composition has to help, this should fall out of our approach
+Depth isn’t nec. a measure of complexity in language
+SCAN, gSCAN, or Other
+Evaluating our measure of question decomposability: Measure how decomposable different inputs are in different tasks. Do the results match up with our intuition? Or what the literature has shown? I.e.,
+Natural Language QA:
+HotpotQA:
+Consists of some (but not all) multi-hop questions
+Decomposability depends on the context. Some contexts allow questions to be answered with single-hop shortcuts, but when we measure higher decomposability on the same questions when the context is adversarially chosen or out-of-domain.
+Other?
+Explicitly Compositional Tasks:
+Should show high decomposability, since the task is by nature compositional
+Evaluating decompositions using the decomposability metric: When using lower-quality (non-oracle) sub-questions or sub-answers, we should find that questions are less decomposable. In other words, we compare the decomposability Doracle(q) of a question q when using oracle sub-questions against the decomposability Dgen(q) of q when using generated sub-questions. We expect that C(q) << Dgen(q) << Doracle(q), which would suggest that even though questions may be decomposable in principle (with oracle subquestions), we require good algorithms for generating sub-questions (and answering them).
+HotpotQA Experiment:
+Measure Dgen(q) for various decomposition methods in Perez et al. 2020 and compare against Doracle(q) for HotpotQA. How good were our decompositions compared to the ceiling? We can also test GPT3 decompositions (which should give us better Dgen(q) for the largest model), since we can vary the model size easily and test how that affects Dgen(q).
+
+Related Work
+Learning Optimal Representations with the Decodable Information Bottleneck. Dubois et al. 2020.
+Dataset Cartography: Mapping and Diagnosing Datasets with Training Dynamics. Swayamdipta et al. 2020.
+ME-MOMENTUM: EXTRACTING HARD CONFIDENT EXAMPLES FROM NOISILY LABELED DATA.
+GEOMETRY MATTERS: EXPLORING LANGUAGE EXAMPLES AT THE DECISION BOUNDARY
+LSTMs compose and learn bottom up. Saphra and Lopez 2020.
+Information-theoretic Probing Explains Reliance on Spurious Features. Anonymous ICLR Submission 2020.
+Information-theoretic Probing for Linguistic Structure. Tiago Pimentel, Josef Valvoda, Rowan Hall Maudslay, Ran Zmigrod, Adina Williams, Ryan Cotterell. 2020
+Example-Level Difficulty
+When Do Curricula Work? Anonymous ICLR Submission 2020. Cites 3 definitions of example-level difficulty in the paper
+Stress Test Evaluation for Natural Language Inference
+Learning and Evaluating General Linguistic Intelligence
+
+Experiments
+Setup:
+Task: Visual Question-Answering. Using CLEVR because we have access to gold programs, which we can use to measure program length and to get oracle sub-questions/sub-answers.
+SDL Evaluation: Train FiLM models with varying amount of data. Hyperparameters are the same as in Perez et al. 2018, except that we early stop based on validation loss (models trained on less data overfit quickly). Then, we estimate SDL/eSC from the Loss-Data curve received by plotting the FiLM model loss achieved by training on different amounts of data.
+Evaluating Difficulty Measure: Use program length of question as approximate representation of question difficulty
+
+Measure Var(H(y_gold|x)) ?
+Or measure H(y|x) with variational
+E_data[-log P_{\theta}(y_gold|x)]
+
+E_data_\theta[-log P_{\theta}(y_gold|x)]
+Train many times (multi-seed, different data / sample with replacement), or do variational dropout
+Measure variance in curves
+
+Look at question families with have top 5 / bottom 5 eSC, look at patterns there
+Conjunction of function calls is different (easier, i.e. a for-all) from deeply nested one
+Different functions might take more samples to learn
+
+Evaluating Question Decomposability on different CLEVR question families
+Hypothesis: Sample Efficiency will increase as we provide more oracle subanswers.
+Evaluation: For a given question family, do the following:
+Filter CLEVR for only questions in that family. There are 10-20 templates per family, and each can instantiate programs of various lengths. Questions in a family share the same final function operation in the program (e.g., compare two shapes or compare two numbers)
+Evaluate sample complexity of a FiLM model that learns to answer the question given various inputs:
+Q-only
+Q + SA1
+Q + SA1 + SA2
+We expect sample efficiency to increase as we go down the above list
+I picked question-families which have an intermediate sub-answer that can be expressed in text. I evaluate the CLEVR program for a given Q on the scene graph to produce the intermediate subanswer(s) and append them to the question (in order).
+
+“Compare Integer” Questions, e.g., Are there more cubes than spheres?
+SubQ1: How many cubes are there?
+SubA1: 2
+SubQ2: How many spheres are there?
+SubA2: 3
+Answer: no
+Below is the input to various models:
+Q-only model: Are there more cubes than spheres?
+Q+SA: Are there more cubes than spheres? 2
+Q+SA+SA: Are there more cubes than spheres? 2 3
+Q+SA+SA+A: Are there more cubes than spheres? 2 3 no
+Note from Cho: just to make it look more natural, i'd suggest we add SubQ's as well (i.e. Q+SQ+SA+SQ+SA) in the future experiments. also, this will allow us to mix in multiple types of questions.
+Other questions in this family:
+Is the number of red metal things less than the number of purple balls?
+Are there as many things to the left of the cube as there are things to the right of the cube?
+Results:
+Question-family Answer Prior (Baseline): 0.693 Loss / 51% Accuracy
+FiLM Model Sample Efficiency Curves:
+Object detection still needs to be learned, but not counting
+
+“Compare Property” Questions, e.g., Do the purple thing and the metal object have the same shape?
+SubQ1: What shape is the purple thing?
+SubA1: Cube
+SubQ2: What shape is the blue thing?
+SubA2: Sphere
+Answer: no
+Results:
+Question-family Answer Prior (Baseline): 0.693 Loss / 51% Accuracy
+FiLM Model Sample Efficiency Curves:
+
+“Same Property As” Questions, e.g., Are there any other things the same size as the cube?
+SubQ1: What size is the cube?
+SubA1: Large
+Answer: yes
+Results:
+Question-family Answer Prior (Baseline): 1.25 Loss / 36.8% Accuracy
+FiLM Model Sample Efficiency Curves:
+
+Notes:
+We propose eSC. We sanity check with CLEVR. We then test on other datasets with our definition.
+We need finer-grained analysis, e.g., by question type
+Model can do decomposition+recomposition internally, but requires more samples to learn to do that
+Many datasets don’t require explicit decomposition
+How does this relate to question difficulty? Length of the program reduces.
+If we have gold program, we can artificially get the hierarchy in difficulty by looking at the intermediate outputs from programs. So the included sub-program is easier
+We are creating the hierarchy from the program
+Now, when we look at natural language questions, will this happen too
+You simplify the program by evaluating the subtree (replace it with the subanswer directly)
+How does this relate to natural language?
+None of the other papers have a quantitative way to measure compositionality
+On artificial data, eSC correlates with length of shortest program can solve the problem
+Even if we’ve written a program and have a gold program, that doesn’t mean it’s the shortest. That’s why the CLEVR experiments are useful
+Argument:
+Cite things / prove that connection between KC and eSC
+Empirically works on CLEVR
+Then we use eSC to verify earlier claims that some datasets require multi-hop reasoning. Because it’s NL questions, we don’t know the underlying program. So we evaluate in this way
+How easy is it to recover the original program
+Hard to account for existing knowledge within a model, then you won’t need composition as much, gain will be smaller
+Try training smaller models from scratch
+I.e., train film model from scratch
+Will gain more in eSC from not needing to processing image
+Will eSC ordering change with pretraining?
+If the ordering stays the same and there’s a clear rank,
+If pretraining reduces the program length, then pretraining is storing the subanswers / learning to perform subroutines
+Douwe’s question - we don’t have subquestions in general, how is this a useful metric in general?
+Sanity check: Read.AI vs. adversarial SQUAD vs. SQUAD
+Adversarial NLI vs. SNLI/MNLI
+We want to know the intermediate values
+Can we use explanations as the intermediates? I.e., eSNLI
+Can we use where to look in RACE, will it help
+https://arxiv.org/pdf/2006.06609.pdf
+Next steps:
+Evaluate eSC for FiLM when training CNN from scratch
+Set up experimental plan, we can try many different aspects (comparing models, pretraining, datasets etc.)
+We have a way to think about things that’s new, and it lets us ask interesting questions about architectures, datasets, etc.
+Research questions to explore:
+What is the impact of (image or language) pretraining on the utility of question decomposition?
+Try on other datasets
+Read:
+LSTMs compose and learn bottom up
+Do transformers and LSTMs perform explicit/implicit composition differently, will show up in eSC
+
+Questions:
+How can we use our metric to evaluate architectures?
+I thought the metric is supposed to use the best possible architecture, in order to get the tightest bound on optimal NLL
+
+Experiments
+HotpotQA
+Model: Longformer
+Long sequence transformer (linear computation time in sequence length)
+Takes up to 4096 tokens as input
+Pretrained weights available in HuggingFace Transformers
+Gets 71.6 F1 without tweaking (no supporting fact supervision)
+Oracle Subanswers:
+Add a single character “>” to beginning of first subanswer’s paragraph
+Add “>>” to beginning of second subanswer’s paragraph
+eSC threshold:
+Pick the lowest loss value that is achieved by worst model, trained on the full dataset
+Just using training curve on first epoch for now
+
+# Subanswers
+
+eSC (epsilon=1.242)
+
+eSC No Pretrain (eps=5.68)
+
+0
+
+85472
+
+45223
+
+1
+
+79392 (-7.1%)
+
+22611 (-50.0%)
+
+2
+
+26592 (-68.9%)
+
+~2100 (-95.4%)
+
+ANLI
+
+SNLI
+
+eSC (eps=0.69)
+
+As we pretrain, the gap becomes smaller
+Pretraining helps because the model can answer subquestions more easily?
+Isn’t that obvious?
+We can measure dataset difficulty and decomposability with this metric, and now we apply it to all kinds of different things
+Curriculum learning
+Decomposability
+What pretraining gets you
+etc.
+
+Problem: current metric is relative and requires oracle subquestions
+
+Theoretical argument, why eSC is good.
+Here are examples where the metric gives us what we expect (when we have oracle subquestions)
+Now we’ve empirically validated our claim that eSC is good, we can measure interesting results
+
+How to use this definition to improve
+If the example is too difficult, you back off and use system 2
+Good for speed-accuracy tradeoff, might be better for accuracy
+How to define difficulty of a single example?
+Can we define a curriculum over distributions?
+Measure eSC on different datasets in BREAK suite and show that 1+ of them don’t benefit from decomposition
+Can you do this while using fewer oracle subanswers
+Can you use this metric to naturally partition the data into easy/hard examples
+Then train a first single-hop QA model on the easy examples
+Or: Go into more analysis
+What happens when SubAs/SubQs are imperfect
+How does pretraining impact the usefulness of SubQs/SubAs
+Anyway to approximate eSC more computationally efficiently
+Submodular optimization
+What’s the eSC of a combination of N datasets / tasks
+Maybe making problem multi-task will cut sample complexity
+Can we optimize this metric?
+With a model (e.g., query reformulate in a way that task is decomposable)
+Or by collecting a better dataset
+
+Other ideas
+Expected loss reduction from decomposition
+Help for QA?
+Will that predict a smoother
+Evaluate weak supervision for retrieval / noisy retrieval results
+
+How to make these eSC measures comparable?
+Open-domain QA, esp. when we know correct paragraph / document
+We can tell how easy/difficult
+Look at ratio between difficulty of having strong supervision or not
+Any problem where the ratio is close to 1, we don’t get much from the intermediate supervision.
+Dataset wasn’t constructed according to the motivation
+Or turn problems into binary classification
+p(y|x) must be the same
+yes/no QA (p(y|x) = 0.5) vs. 3-way entailment
+3-way entailment -> 3 2-way classification, where p(y|x) = 0.5
+Need the dataset to be reasonably comparable - 10th grader RC vs. 12th grader vs. etc.
+Complexity of the data generating process is not representative of the full, broader ability needed to solve the task.
+Data generating process for imagenet is very different from that of reading comprehension
+All counterfactually generated NLI variants, subsets of NLI
+Measure difficulty of QA datasets
+UnifiedQA - look at all the datasets there, compare difficulty of questions in these datasets.
+*and* compare how useful the intermediate supervision is, to see if they are useful.
+
+Next Steps:
+Analyze which questions/groups have gain in eSC
+Comparison vs. Bridge vs. Intersec vs. One-hop
+Comparison vs. Bridge
+Wh-word
+Passage Length
+Question Length
+Syntactic structure
+FastText embedding cluster (question and/or passage)
+(Individual Examples)
+How does model change eSC gains from decomposition?
+Amount of pretraining: None → Some pretraining → Full pretrained Longformer
+Vary amount of data and/or compute
+Longformer with pretrained RoBERTa weights vs. Pretrained Longformer
+Pretrained Longformer, fine-tuned on TriviaQA or SQuAD
+Model architecture: Longformer vs. Reformer vs. LSTM vs. etc.
+Model size:
+Of pretrained models: Longformer Base (40M params) → Large (100M)
+Of randomly initialized LF models: 1M → 4M → 10M → 40M → 100M …
+Of GPT3 models varying in size
+
+One subanswer isn’t so helpful, because you still need to learn the subroutines
+Two subanswers lets you avoid learning the subroutine
+
+Full list of QA datasets we can compare by difficulty
+Span-based QA
+HotpotQA
+SQuAD 1
+NewsQA
+Quoref / Quoref CS
+ROPES / ROPES CS
+MRQA datasets: SearchQA, TriviaQA, NQ
+Span-based QA with Unanswerable
+CoQA
+QuAC
+SQUAD 2
+Multiple Choice
+RACE (4)
+MCTest (4) (Small)
+OBQA (4)
+ARC (4) (Small)
+QASC (8)
+CQA (5)
+WG (2)
+PIQA (2)
+SIQA (3)
+BoolQ (2: Yes/No)
+NP-BoolQ (2: Yes/No)
+MultiRC (2: Yes/No)
+Cloze Tasks with fixed # of options
+CNN/Daily Mail
+ROCStories
+LAMBADA (Broad Context Language Modeling as Reading Comprehension)
+CBT (Children's Book Test)
+BT (Book Test, Bajgar 2016)
+CLOTH (large-scale cloze test dataset designed by teachers)
+
+Ordering of Span-based QA Datasets by Difficulty
+Trained Longformer Base models on different datasets (identical hyperparameters). Plotting loss-data curves below:
+
+Dataset
+
+eSC (eps=1.644)
+
+SQuAD
+
+487
+
+ROPES
+
+557
+
+NaturalQuestions MRQA
+
+3013
+
+Quoref
+
+11469
+
+HotpotQA
+
+49656
+
+NewsQA
+
+85175
+
+Question:
+Is eSC still a good metric if dataset labels are noisy? Should we remove the estimated amount of noise in the labels (e.g., by estimating the minimum loss with our power law fit?)
+Set eps to entropy of ground truth data distribution
+True program isn’t deterministic (if it were, the entropy is 0)
+Even with infinite amount of data, loss will converge to non-zero amount of data. Don’t know the rate at which we’ll converge to ground truth H(y|x)
+Should epsilon be shared or separate for each data-loss curve?
+In prev. complexity measurement papers:
+The problem / data is fixed. H(y|x) is the same, so using a single epsilon makes sense.
+(This isn’t a problem if we compare decomposition or not)
+Also need to consider different hyperparameters
+What quantity should we compare across problems
+Subtract out the H(y|x), measure eSC on reducible loss
+Compare the learned model against the optimal model
+does this imply that one problem is easier?
+What if optimal model is terrible? Baseline model is automatically optimal (baseline is 0 eSC)
+Or just H(y|x)
+What if SubQA system is imperfect, what if decomposition system is imperfect. Does this hold across different datasets (does pointing to the right paragraph help in open-domain QA, how does the improvement decrease when we use an IR system instead)
+Some datasets, we won’t see that decomposition helps.
+With an approximate SubQA system, we won’t see that a gain is there (or at least, that large of a gain)
+
+Task Probing [Proposal]
+Question: Can we evaluate what features are useful for solving a given task? Can we evaluate when we’ve made a task easier to solve by transforming or augmenting the input (e.g., when adding retrieval, question decompositions, or another modality)?
+Solution: We argue that it is possible to learn about the task itself by comparing two different representations of the same task. We draw on information-theoretic methods for representation evaluation (Voita and Titov 2020), epsilon sample complexity (eSC; Whitney et al. 2020) in particular, to evaluate the quality of the task input as a representation of the output. We modify the task input to discover which input transformations help or hinder solving the task by measuring the task’s eSC (teSC).
+Experiments:
+Validating teSC: We use synthetic data to verify that teSC correctly ranks task inputs according to their utility in predicting the output. We evaluate on different subsets of CLEVR, a multi-hop, visual question-answering benchmark, where we know specific sub-questions must be answered to answer the multi-hop question. In particular, we train FiLM models (Perez et al. 2018) to evaluate the teSC of various inputs (finding they are ranked correctly by teSC):
+(Image, Question)
+(Image, Question, SubAnswer1)
+(Image, Question, SubAnswer1, SubAnswer2)
+(Image, Question, SubAnswer1, SubAnswer2, Answer)
+Using teSC to probe other tasks:
+Multi-hop QA with/without question decomposition (HotpotQA)
+Vary the quality of sub-questions (e.g. from Perez et al. 2020):
+No sub-questions
+Templated/DecompRC sub-questions
+Pseudo-Decomposition
+Seq2Seq
+ONUS
+GPT3 Decompositions
+Vary the quality of sub-answers, e.g.:
+No sub-answers
+Transformer trained from scratch
+BERT
+RoBERTa (different checkpoints during fine-tuning)
+Oracle / Ground-truth answers
+Research questions which the above experiments will answer:
+Does sub-q help? (No?)
+Does sub-q+a help? (Sometimes?)
+Does sub-q alone help? (Sometimes?)
+Does noisy sub-q help? (No?)
+Does clean sub-q+noisy sub-a help? (No?)
+Does noisy sub-q+noisy sub-a help? (No?)
+How do the above answers differ based on question type?
+Fact Checking/Open-Domain QA with/without retrieval (FEVER, Natural Questions, ELI5, etc.)
+Vary the quality of retrieval:
+None
+TFIDF
+DPR
+Oracle (if gold retrieval exists)
+NLI with/without images (SNLI, MNLI, ANLI, etc.)
+Visual Commonsense Reasoning / NLI with/without extractive rationales or natural language explanations (VCR, e-SNLI, Movie Reviews, MultiRC)
+Fact Verification with/without Natural Language Hints (Talmor et al. 2020)
+NLI, Sentiment classification, or other NLP task with/without word order, content words, or function words, or with POS tags only
+Image classification (MNIST, CIFAR10, ImageNet, or non-classification task):
+High resolution vs. Low resolution
+Color vs. Black-and-White
+Full image vs. Crop
+Ablation experiments in this paper (Geirhos et al.)
+Image Segmentation with/without Natural Language Feedback (Rupprecht et al. 2018)
+Other ideas?
+
+Are Explanations useful for NLI?
+Dataset: SNLI, with/without explanations annotated from eSNLI
+Input Augmentations:
+Input Marking: What input words are responsible for the label
+Free-form explanation: Human-written explanation of why the target label is correct
+
+Try with random explanations (curve should go higher, but want to sanity check that it’s not lower)
+
+TODO:
+SQuAD rationale
+Open-domain QA, just give paragraph, or sentence
+eSNLI vary number of marked words
+Do all of the words need to be marked?
+Maybe it can just learn the subroutine of finding important words
+Add evidence extraction (RACE / DREAM)
+Vary the number of evidence sentences
+Going further beyond the above, we do ablative experiments
+
+We can think of additional features as output of subroutine that should be used/learned. But we can show that oracle subroutine indeed decreases the program length.
+Then, can we actually tell which subset of the original input is necessary in that it can’t be learned from the rest of the features. Some features are computable based on other features, or are necessary.
+We use eSC because it takes some examples to learn the missing feature
+Lots of features are unnecessary when we just look at the large data regime, esp. with large NNs
+Feature importance should be measured in this way, because it accounts for how other features can be used to recover the missing feature.
+
+Think of new things you can do with the metric
+measure entropy of data distribution
+Recommend that we collect more data for some datasets
+
+HotpotQA with ONUS Sub-Answers vs. Gold Answers
+I evaluated the loss-data curve with vs. without sub-answers on HotpotQA. As before, I’m just including sub-answers by adding “>” before the paragraph of the first subanswer and “>>” before the paragraph of the second subanswer. I’m not including subquestions because they didn’t improve QA in our paper, and we don’t have gold sub-questions (but we do have gold subanswers i.e. the annotated supporting facts in HotpotQA). I test with:
+No subanswers
+1-2 subanswers from answering ONUS subquestions with our single-hop RoBERTa SQuAD model from the ONUS paper
+1-2 subanswers determined from HotpotQA’s supporting fact annotation
+I’m training Base and Large Longformer models (basically RoBERTa models with linearly-scaling attention, so I can give the model the whole input context at once). I’m selecting the learning rate and early stopping checkpoint based on a held-in dev set, and then reporting results on held-out dev examples.
+Results with Longformer Large:
+
+HotpotQA SAs Included
+
+eSC (eps=1.302865)
+
+-
+
+59134
+
+Q + 1 ONUS SA
+
+90446
+
+Q + 2 ONUS SAs
+
+47060
+
+Q + 1 Gold SA
+
+27411
+
+Q + 2 Gold SAs
+
+7112
+
+Results with Longformer-Base:
+
+What data regime does an input representation better than baseline (or comparison)? Does cross over happen, which direction it happens, what point it happens
+People have been getting an absolute scalar, but we use a more nuanced metric
+You can decide on how many data points to view.
+It’s simplistic to view one representation as better than another
+Importance of some features aren’t absolute
+Some features are more important in some data regimes than others
+
+HotpotQA SAs Included
+
+eSC (eps=1.461285)
+
+-
+
+52676
+
+Q + 1 ONUS SA
+
+90446
+
+Q + 2 ONUS SAs
+
+67815
+
+Q + 1 Gold SA
+
+33520
+
+Q + 2 Gold SAs
+
+9999
+
+Some takeaways from above plots:
+Gold Subanswers improve the loss at all points on the loss-data curve, for both Longformer Base/Large models
+2 Gold Subanswers is especially helpful
+1-2 ONUS Subanswers help both models in low-data regimes (<25k examples)
+2 ONUS Subanswers helps Longformer Large but not Base in the high-data regime as well (similar to our finding in the ONUS paper that better models benefit more from decomposition)
+
+SNLI Dataset Ablations
+We’d like to test how important different kinds of words are for solving a task. To do so, we can mask certain words in the input and train models on to solve the task, with varying amounts of data. Masking lets the model know a word is missing (i.e., instead of dropping the word, which can make the input look more like gibberish), and MLMs are trained on inputs with masked text anyways. Below are experiments on masking different words in the premise and hypothesis in SNLI. I’m training RoBERTa-base/large models, selecting learning rate, batch size, and early stopping epoch based on dev.
+
+POS-based Dataset Ablations (mask input words with a given SpaCy-detected POS tag). “SNLI” is the default loss-data curve without any input ablations:
+
+Other Dataset Ablations:
+Mask all words (basically a length-only baseline)
+I found similar results when just passing premise and hypothesis lengths as two numbers into the model. Masking all words is also more comparable to the other masking experiments, in that it results in a similar amount of computation per forward pass, due to the input length.
+Mask function words (SpaCy stop words, similar to Sugawara et al. 2019)
+Mask content words (non-function words, as in Sugawara et al. 2019)
+Shuffle input words (to test how important word order is)
+
+Dataset Ablations with Negligible Impact:
+Masking certain POS words:
+Numbers
+Period/EOS tokens (“.” “!” “?”)
+Non-EOS punctuation tokens (“,” “;” etc.)
+Masking Wh- words (who, what, when, where, why, how)
+Masking causal words:
+'as', 'because', 'cause', 'reason', 'since', 'therefore', 'why'
+Masking logical words:
+'all', 'any', 'each', 'every', 'few', 'if', 'more', 'most', 'no', 'nor', 'not', "n't", 'other', 'same', 'some', 'than'
+
+Some Takeaways:
+Masking Noun/Verb/Adjective/Content words has a notable effect, other ablations don’t have much effect
+Roberta-large and Roberta-base are similarly affected by dataset ablations, except when the dataset ablation doesn’t hurt much (masking adverbs/prepositions or shuffling the words), the roberta-large ablation loss-data curves trend towards the baseline loss-data curve. I’d guess that Roberta-Large is able to recover the original sentence (since it’s a better MLM than roberta-base), so it’s able to recover the baseline’s performance with enough data.
+
+Next steps:
+Contrast with SNLI -> MNLI -> ANLI Round 1 -> ANLI Round 2 -> ANLI Round 3. Also other kinds of tasks (though hard to compare)
+Train different models on SNLI (marginalize over these uniform weight):
+Models:
+RoBERTa Large
+RoBERTa Base
+DistilRoberta
+FastText
++without pretraining
+Transformer (no pretraining)
+GPT2
+BART
+Limited the dependence of analysis on individual classifier as much as possible
+Dump the predictions, (calibrate,) and average (log?) probabilities
+Random replacements (to compare POS tagging results against)
+HotpotQA
+Look at results by question type
+Add ONUS subquestions to Longformer input
+Try other decompositions
+Multiple runs per point
+Changing data shuffle for full dataset when you change random seed
+Fine-tune longformer without pretraining
+
+Plan: Run all models on NLI, and just run best model for all GLUE tasks (at the end)
+Note: Will be hard to evaluate on datasets when we don’t have good models for them
+
+Discussion
+We’d like our different dataset ablations to evaluate different aspects of a dataset. To that end, it would help to have a taxonomy / clustering over our various dataset ablations, to know which ones are similar vs. orthogonal to others. Then we can e.g. compute the average eSC of a dataset for a given category of dataset ablations, and then average over the category scores for different categories.
+
+Here’s a taxonomy of different input ablations we’ve tried/discussed (plus some additions):
+POS
+nouns
+verbs
+adjectives
+adverbs
+prepositions
+pronouns
+coreferences
+named entities
+numbers
+etc.
+Word Types
+logical words: negation words / quantifiers (all, every, some, none, etc.)
+causal words: (because, since, therefore, hence, etc.)
+wh- words: (who, what, when, where, why, how)
+Word Frequency
+content words
+function words
+low frequency words
+high frequency words
+Word Order
+Shuffle all input words
+Shuffle words within each input sentence
+Shuffle input sentences
+Word Identity
+Map each word to its POS tag
+Map each word to a particular number (change the mapping across inputs)
+Mask varying fractions of input words
+Mask all words (i.e, length-only ablation)
+Sentence-level
+Semantic-odd-man-out replacements (what can you cram into a vector from Conneau et al.)
+Subtle syntactic alterations (McCoy paper / Glockner paper / change order of two words, you hurt the NLI relationship)
+Specify particular alterations
+(Paraphrase each input sentence)
+(Back-translate each input sentence)
+Multi-sentence-level
+Summarize input
+(Paraphrase input)
+(Back-translate input)
+Mask varying fractions of input sentences
+
+Proposed Next Steps:
+How do dataset ablations affect other models? Test:
+Larger model (Roberta Large)
+Without pretraining (Transformer)
+BoW model (FastText)
+Unidirectional model (GPT2)
+How do dataset ablations affect other kinds of tasks?
+Run on all GLUE tasks
+How do other dataset ablations affect task learning?
+Test other ablations listed above
+
+FastText Model Loss-Data Curves on NLI Dataset Ablations
+Training FastText Models:
+Data: Same NLI ablation data as above (masking different words)
+Initialization: FastText word vectors trained on Common Crawl
+Hyperparameter Selection: Using FastText’s auto-tune feature (a form of derivative-free optimization) to select hyperparameters based on validation accuracy. I run auto-tune for 6 hours (~20-30 hyperparameter trials) at which point it has usually stopped improving accuracy. Auto-tune improves accuracy notably over just using default hyperparameters (e.g., ~56% -> ~61% on SNLI).
+Temperature Scaling: While test accuracy is reasonable, test loss is usually near or worse than the loss of a uniform distribution. This suggests that the FastText model is good at ranking outputs by likelihood, but not at predicting calibrated probabilities. To fix the issue, I tune a temperature hyperparameter (via grid search) using the validation set, and I use the tuned temperature to evaluate test loss (results below).
+Note: Perhaps we should similarly calibrate other models (especially when averaging over different models’ predictions)
+
+POS Ablations:
+
+choose eSC from SNLI FastText
+use global stats since it’s more general (but will be similar)
+compute variation across examples, but it’s probably not too much diff.
+
+Other Ablations:
+
+Ablations with Negligible Impact:
+
+Average Model Results
+Models (optional models in parentheses):
+Bag-of-N-Grams: FastText
+No Pretraining: Transformer Base, (Transformer Large)
+Or InferSent with random init (some intermediate model, USE, or LSTM, etc.)
+MLM: RoBERTa Base, (RoBERTa Large), (Distil-RoBERTa)
+MLM Alternative: (ALBERT Base)
+Seq2Seq: (BART base)
+Left-to-Right: GPT2 base, (Distil-GPT2)
+Ensembling:
+Averaging log-probabilities of each model
+Better loss than averaging probabilities directly
+eSNLI Results:
+
+POS Masking Results:
+
+Other Ablation Results:
+
+Paper Results Outline
+Validating Dataset Probing: Do decompositions make compositional QA easier? (CLEVR)
+Show loss-data curves
+Probing Multi-hop QA: Do decompositions make natural language QA easier? (Hotpot)
+Show loss-data curves
+Show partial order over input representations (specifying when two models beat each other in different data regimes)
+[Show eSC for different models]
+Do rationales make NLI easier? (e-SNLI [+ ANLI])
+Show loss-data curves
+Show partial order over input representations
+[Show eSC for different models]
+What input ablations make datasets harder? (GLUE tasks)
+Show eSC for different dataset ablations when marginalizing out the model
+
+Loss-data Curves for NLI and its Dataset Ablations
+Procedure for generating loss-data curves and eSC Values:
+Train one model per point on loss-data curve (will add multiple random training runs)
+Fit power-law-plus-constant-and-threshold curve (with levenberg-marquardt, will switch to BFGS)
+Threshold = H(y) = -log(⅓)
+Averaging the model log-probabilities for each test example before computing the loss. I used log-probs instead of raw probabilities, as it gives lower eSCs (by about 20%)
+Averaging over models reduces the variance in the results a fair bit, if I compare against the loss-data plots of individual models
+Epsilon loss threshold: The performance of our worst model (fasttext) on the full, unablated SNLI dataset
+This epsilon seems to give reasonable results, and the results are similar to other thresholds we could have set (e.g., the dotted line)
+Plotting:
+The dashed line at the top is the loss of a uniform distribution over class labels.
+The dotted line is the loss of a uniform distribution over 2 class labels, one of which is the correct label
+The solid line is the epsilon loss threshold
+TODO: Fit normal power-law curve. Only look at points where the x gets loss below H(y). Anything else has too high variance
+
+Units: bits that the sender need to send to the receiver
+log_2(256) = 8 bits to achieve epsilon loss threshold
+
+Extended Results on HotpotQA
+Procedure for generating loss-data curves:
+Train 5 models with different random seeds for each of 8 points on the loss-data curve
+Filter out runs that collapsed (validation loss > 6)
+Fit power-law-plus-constant curve on all 5x8=40 points, using BFGS to minimize MSE in log-space
+Do the above N=100 times with bootstrap resampling to estimate mean and std. dev. along each point on the loss-data curve
+Plot mean and std. dev. on log-log scale
+Note: Below runs vary only model initialization with random seed (currently running models which train on various subsets of training data)
+Crossover points:
+Use the mean power-law fit to find 0-2 crossover point(s) between every pair of loss-data curves
+Measuring eSC:
+Select lowest epsilon threshold s.t. all datasets have 95% of their power law curve fits reach that threshold
+For each given dataset, report mean and std. dev. of eSC over N power law fits
+
+Longformer Base Model Results
+
+In which data regime does [Row Model] beat [Column Model]?
+
+Model
+
+Q+Context
+
++1 ONUS SA
+
++2 ONUS SA
+
++1 Gold SA
+
++2 Gold SA
+
+Q+Context
+
+-
+
+(21186
+
+(33795
+
+✗
+
+✗
+
++1 ONUS SA
+
+21186]
+
+-
+
+(38584
+
+1844]
+
+✗
+
++2 ONUS SA
+
+33795]
+
+38584]
+
+-
+
+4904]
+
+✗
+
++1 Gold SA
+
+✓
+
+(1844
+
+(4904
+
+-
+
+✗
+
++2 Gold SA
+
+✓
+
+✓
+
+✓
+
+✓
+
+-
+
+Longformer Large Results
+
+In which data regime does [Row Model] beat [Column Model]?
+
+Input
+
+Q+Context
+
++1 ONUS SA
+
++2 ONUS SA
+
++1 Gold SA
+
++2 Gold SA
+
+Q+Context
+
+-
+
+(10695
+
+(2717,38169]
+
+✗
+
+✗
+
++1 ONUS SA
+
+10695]
+
+-
+
+(619, 17852]
+
+816]
+
+✗
+
++2 ONUS SA
+
+2717],(38169
+
+619], (17852
+
+-
+
+690], (86791,
+
+✗
+
++1 Gold SA
+
+✓
+
+(816
+
+(690, 86791]
+
+-
+
+✗
+
++2 Gold SA
+
+✓
+
+✓
+
+✓
+
+✓
+
+-
+
+eSC scores
+
+NOTE: Possible that if we have perfect SQs and/or SA model it will change the results
+
+Crossover Points
+Where GPT3 beats ONUS:
+
+Where ONUS/GPT3 beat No SubA’s:
+
+e-SNLI: Averaging over 8 models (all except Transformer-from-scratch models)
+
+Temperature Scaling:
+Necessary for FastText to get sub-baseline loss
+Helps all models achieve better loss, and some models to go from baseline loss -> better-than-baseline loss (e.g., transformer-from-scratch models)
+Helps overconfident models (GPT2 and DistilGPT2) not hurt the average-model
+Makes the ensembling more effective, since worse models have high temperatures and thus don’t change the average model’s prediction much
+
+Questions:
+How to handle regression tasks (STS-B, textual similarity)?
+Treat as classification: Bucket labels into N classes and measure loss as N-way classification. The T5 paper treats STS-B as 21-way classification by rounding target labels to the nearest increment of 0.2, since most target labels are in increments of 0.2
+Treat prediction as defining a Gaussian: Treat the prediction as the mean of a Gaussian (over labels) and tune a std. dev. parameter on dev. Then, measure NLL on test using p_{\theta}(gold label | input)
+Note: Can’t do regression with fasttext model
+MSE Loss is Log-loss for regression
+How to marginalize/ensemble over models?
+Averaging log-probabilities results in lower loss than averaging probabilities
+Perhaps since stronger/more confident models influence the label-ranking the most (especially after tuning softmax temperature)
+Averaging log-probabilities seem to sometimes result in worse-than-prior loss (not sure how this happens if all losses beforehand are equal or better than prior loss?)
+Okay to do a new HP sweep per seed just for fasttext?
+
+Paper Outline:
+Motivation: The DeSC (Data eSC, can refer to eSC or SDL) metric is the correct, theoretically justified measure for analyzing data changes. We provide a clear, precise experimental protocol that other researchers can follow to analyze data, along with a detailed justification of the protocol.
+Analysis: Killer Findings
+Multi-hop QA: Silver standard sub-answers don’t help in low-loss regime
+If the full input is provided, the only way we would do better in the limit of data would be if decomposition provided a useful inductive bias.
+Explanations: Rationales and free-form explanations are similar in value
+GLUE: Analyze/Think about!
+Compare DeSC across datasets: See section below
+Other: Think about!
+Notes:
+“low-loss” regime is a more general term than “high-data” regime (though they often overlap in meaning). The meaning of low-data changes as our models improve, but the meaning of low-loss is fixed at a particular loss value.
+Doing better in low-data regime is probably what you want in general anyways, better to measure generalization. High data regime is less interesting
+Concrete piece of evidence why it’s less interesting: Models without inductive bias do well in the limit.
+POS analysis:
+Find papers that look at this POS tag without controlling for number of masked out tokens - look at papers in our chat
+Mask same abs fraction of each POS, i.e., 2% of words masked max. of any given type
+Predicting necessary dataset size to achieve good performance (Separate proj.?)
+Predict based on SDL / loss-data curve
+Fit a (multi-task) Gaussian process and see how to extrapolate
+Section: When can we use DeSC to compare datasets?
+Conditions: The following should match across datasets:
+Output space
+Learning procedure: Model, learning algorithm, etc.
+Labeling procedure quality: H(y|x) should be the same, otherwise DeSC will also be influenced by H(y|x) which tells us about the inherent randomness/noise in the data rather than it’s difficulty/learnability.
+Note: When using DeSC to compare across different data distributions, you should explicitly discuss why each assumption is met.
+Datasets we can compare (and show factor of difference in DeSC):
+NLI: ANLI R1/R2/R3/(MNLI)/(SNLI)/((QNLI))/(((DNLI)))
+Maybe MNLI and SNLI can be grouped in here too? If they are grouped in a way that’s similar enough that should achieve similar H(y|x) in the limit
+Use examples where H(y|x) = 0 per annotator agreement (Not all NLI datasets have this for train)
+Sanity check: Look at H(y|x) fit for power-law-plus-constant curve
+AdvQA BiDAF/BERT/RoBERTa
+MNLI: Different Genres
+HotpotQA: Different Q-types
+Bridge vs. Comparison difficulty
+Bridge vs. Comparison benefit from decomposition
+Span-based datasets have different output spaces:
+Just look at yes/no questions, or otherwise turn into binary classification
+We also have to assume there’s only one answer - one location is correct (e.g. the last answer always)
+GLUE: Compare relative improvement in SDL:
+That can work across different than different datasets
+What’s your relative diff. between targeted masking and random masking. How does that differ across datasets?
+What you can cram into a vector (Conneau) - the 10 things you need to do well in NLP - we can do similar.
+Make use of Nouns, Verbs, etc.
+Average the above numbers, then get a number out which gives us a difficulty metric that (average is questionable though)
+Question: Can we compare problems if we convert them into similar format?
+E.g., compare QNLI/DNLI against other NLI datasets
+No, because H(y|x) is likely different
+
+Questions:
+Epsilon selection: Choose epsilon for each dataset separately and compare SDL against baseline? Then compare the different-over-baseline-SDL across datasets?
+Ensemble model:
+Regression models:
+Calculate p_{\theta}(y | x) for each model according to each model’s Gaussian, then average over these?
+Differential entropy:
+Can’t differential entropy become negative (i.e., if p(y | x) > 1)?
+What’s the unit of measurement here (still bits)?
+Tune the temperature after ensembling too? Or just before, individually for each model?
+How to justify using ensemble over logits (product of experts rather than mixture of experts)?
+Or should we just use average over logits (which gets worse loss)
+
+Question: What to do with loss incurred above the answer-only prior communication strategy?
+Seems a bit silly to include them in the communication cost, and then can potentially contribute quite a large number of bits (e.g., sometimes 30x the cost of the answer-only prior)
+Maybe we can communicate one extra bits per first chunk about whether the receiver should use the model or the answer-only prior
+
+Procedure for ranking datasets?
+Repeat the below, [# of Datasets] times:
+Set epsilon to lowest value achieved by all considered datasets
+Add dataset with worst SDL to the top of the ranked-datasets list
+Eliminate that dataset from the group of considered datasets
+
+How can we get relative measures of dataset complexity?
+Set the epsilon threshold to the lowest possible value for a pair of datasets, and then compare relative difference in SDL?
+Do relative differences in SDL even matter / have a proper interpretation?
+
+RTE: Variance across runs means we have to set epsilon threshold very high
+Doesn’t it make sense to just consider the min SDL? Tightest bound on DL
+
+Pre-register our experiments:
+What hypotheses are we looking at?
+For different tasks, how important is…
+Different POS words?
+word order?
+length?
+certain kinds of words?
+Inability to compress label sequence without some info means that info was important for compressing the label sequence
+What makes it different?
+acc. vs. log-loss doesn’t matter
+using finite sample estimate of generalization error is not a good idea, because it’s going to be heavily reliant on the finite set of data that we have
+We want to avoid that by looking at the amount of information content that may or may not correlate with generalization
+MDL principle is a way to measure generalization
+Goal isn’t about generalization (which can’t actually be checked). We’ve seen in recent years that using small number of examples to test generalization has pitfalls. Doesn’t capture models’ ability to generalize.
+McCoy and Linzen
+We want to look at information content (Lena, Yogatama, Whitney) of label sequence Y given X, which directly reflects the amount of relevant info in the input seq
+We use the idea to check the usefulness of data input for compressing the label sequence.
+DL measures how well X is predictive of Y
+This is free of the pitfalls of using finite sample size to estimate generalization
+We provide a detailed protocol by which this can be used as a way for us to tell different ways to tell the efficacy of the data.
+Motivation: We wanted to know if decomposition is actually helpful
+If decomposition is helpful, then the program length of the QA model will be shorter if the subroutine of the QA model is used by the original model.
+If the original QA system
+If size of smallest possible program reduces, then that means we have provided a useful subroutine, some subroutine
+If size of smallest possible program doesn’t change, then the subroutine we provided isn’t useful
+Doesn’t involve ML at all
+Then, in order for the concept to be useful, be need to approximate the code length
+When we share the subroutines, does the codelength reduce
+-1) Give an example of the problem we’re looking at
+Let’s imagine that we’re trying to solve Multi-hop QA, and we have access to the oracle which can tell me what sub-questions and sub-answers. How do we know it’s really necessary to use the oracle to solve the multi-hop QA. This is the question we want to answer, by proposing a protocol that people can follow by blah blah.
+0) Goal is to send label seq. given input seq., while assuming that we share subroutines whose size is assumed to be constant
+1) one way to send a sequence is not to send the sequence itself, but the program to generate the label sequence given the input seqnece
+2) if size of program is smaller than size of the sequence, then that’s equal to compressing the size of the label seq.
+2) we compare smallest program of mapping x->y without the subroutine vs. with. Then we can show that the subroutine is (not) useful for mapping x->y
+MDL(y | x) vs. MDL(y | x, subroutine)
+if MDL(y|x) = MDL(y|x, subroutine)
+subroutine is not necessary
+Else
+Subroutine is helpful
+3) Then we need to think of - what is the program. Can be a code function (uncomputable) or model (ML), so we use prequential code / surplus description length (so we don’t get infinitely large MDL when gold H(y|x) > 0)
+As we said at the beginning of the discussion, program length is the length of sequence we needed to send the sequence of labels
+Start the whole discussion on prog. length by saying that making a short program is equivalent to sending a compressed version of the seq.
+Instead of measuring the shortest program length (KC), we instead measure the program length of the sequence which we want to send
+Thus we end up at MDL
+If the oracle was indeed nec. , then the length of min. program, i.e., KC, would be shorter if the program had access to the oracle.
+The minimum prog. is, as we said earlier, the length of the compressed sequence. In other words, by looking at how much we can compress the seq., we get to know what the min. prog. length.
+Summary: Min prog. length === MDL
+Then, have section - we can’t get the MDL directly, but we can try to estimate it using the online code by e.g. Lena …
+These give a good upperbound to MDL,. but MDL is still unusable because H(y|x) > 0
+So we use MDL in order to achieve a certain amount of loss (SDL)
+Following this protocol is what we use to check the necessity of the availability of the oracle.
+Then, we want to know if SDL makes sense in practice. Look at when we have gold oracle (like Multi-hop QA and GLUE). What we get from the procedure does match our intuition.
+CLEVR: Good, our results match
+HotpotQA:
+If it helps, then we say that’s good, people have been working on this direction
+If not, we say it’s really important to create the datasets in a way that’s helpful
+If only gold are helpful, then the quality of oracle matters, and we should do more work
+GLUE:
+Using the oracle does reduce the MDL
+E.g., for length
+In some cases, we aren’t as sure, so we look at SDL to get new insights.
+4) Conceptual framework by which we provide answers
+Multi-hop QA:
+Visual QA (CLEVR)
+Textual QA (HotpotQA)
+Varying degrees of “oracle-ness”
+Gold decomposition + gold answer
+Silver decomposition + silver answer
+When we use optimal oracle, DL decreases, but less so when we use sub-optimal oracles
+Now, we can think of removing some features which we assume to be created by the oracle
+Removing the nouns means that there was some oracle process that generated the nouns, so that we see if filling in nouns is a useful subroutine
+Oracle subroutine is filling in missing features
+Had there been this oracle, our DL would reduce
+Emulating the existence of the oracle by removing features from the input
+
+Masking Rates for Different Word Types
+
+Column 1: Train Shuffled / Column 2: Test Shuffled

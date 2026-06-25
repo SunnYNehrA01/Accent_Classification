@@ -1,0 +1,663 @@
+\documentclass[12pt]{article}
+
+% --- Packages ---
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{geometry}
+\usepackage{xcolor}
+\geometry{a4paper, margin=1in}
+
+% --- Title Information ---
+\title{Audio Signal Processing and Machine Learning: \\ Theory and Foundations}
+\author{}
+\date{}
+
+\begin{document}
+
+\maketitle
+\tableofcontents
+\newpage
+
+% ==========================================
+% SECTION 1: FUNDAMENTALS OF SOUND & ACOUSTICS
+% ==========================================
+\section{Fundamentals of Sound and Acoustics}
+
+\subsection{The Physics of Sound}
+Sound is produced by the vibration of an object, which causes the surrounding medium (usually air molecules) to oscillate[cite: 34, 35, 37]. This creates changes in air pressure, resulting in a mechanical wave that travels through space [cite: 38, 39, 43-46]. Energy travels from one point to another by causing the medium to expand and propagate through alternating areas of compression and rarefaction[cite: 47, 48, 51, 53].
+
+\vspace{0.5cm}
+% --- DIAGRAM 1: COMPRESSION AND RAREFACTION ---
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.7\textwidth]{compression_rarefaction_wave.png}
+    \caption{Placeholder for: Diagram illustrating air molecules in states of compression (high pressure) and rarefaction (low pressure) aligning with a sine wave.}
+    \label{fig:compression_rarefaction}
+\end{figure}
+
+\subsection{Waveform Characteristics}
+A waveform carries multifactorial information, primarily defined by its Frequency, Intensity, and Timbre [cite: 54-56]. Waveforms can be categorized as:
+\begin{itemize}
+    \item \textbf{Periodic vs. Aperiodic:} Periodic waves have compressions and rarefactions that repeat regularly (fixing a period), while aperiodic waves do not[cite: 58, 59, 67, 69, 73].
+    \item \textbf{Simple vs. Complex:} Simple waveforms consist of a single sine wave, whereas complex waveforms are the superimposition of multiple sine waves [cite: 60-63].
+    \item \textbf{Continuous vs. Transient:} Continuous waveforms maintain oscillation, while transient waveforms are sudden bursts of energy (e.g., popping, clicking, noise) [cite: 64-66, 74, 79].
+\end{itemize}
+
+\subsubsection{The Simple Sine Wave}
+The mathematical representation of a simple continuous sine wave is:
+\begin{equation}
+    y(t) = A \sin(2\pi ft + \varphi) \quad \text{[cite: 84]}
+\end{equation}
+Where:
+\begin{itemize}
+    \item $A$ is the \textbf{Amplitude}: The maximum displacement from zero, representing how high or low the perturbation in air pressure goes[cite: 86, 89, 112]. Higher amplitude means a louder sound[cite: 114, 120].
+    \item $f$ is the \textbf{Frequency}: The number of cycles per second, measured in Hertz (Hz)[cite: 89, 105, 111]. Higher frequency yields a higher-pitched sound[cite: 120].
+    \item $t$ is \textbf{Time}.
+    \item $\varphi$ is the \textbf{Phase}: Enables the shifting of the waveform to the right or left, indicating the position of the waveform at time zero[cite: 118, 119].
+\end{itemize}
+
+The \textbf{Period} ($T$) is the amount of time required for two consecutive peaks or dips to elapse[cite: 97, 99, 110]. Frequency is the inverse of the period:
+\begin{equation}
+    f = \frac{1}{T} \quad \text{[cite: 104, 106]}
+\end{equation}
+
+\vspace{0.5cm}
+% --- DIAGRAM 2: SINE WAVE PROPERTIES ---
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.8\textwidth]{sine_wave_phase_shift.png}
+    \caption{Placeholder for: A graph showing two sine waves offset by a phase shift $\varphi$, clearly labeling Amplitude ($A$), Period ($T$), and Time ($t$). [cite: 80, 96]}
+    \label{fig:sine_wave}
+\end{figure}
+
+\subsection{Human Perception: Hearing and Pitch}
+The objective measure of a sound's oscillation is frequency, but the subjective, perceptual measure is \textbf{Pitch} [cite: 129, 131-133].
+
+\begin{itemize}
+    \item \textbf{Hearing Range:} The standard human hearing range is 20 Hz to 20,000 Hz[cite: 121, 130]. 
+    \item \textbf{Logarithmic Perception:} Humans do not perceive frequency linearly; we perceive it logarithmically [cite: 135, 138-140]. Two frequencies are perceived as having a similar interval if they differ by a power of 2 (an octave)[cite: 136, 137].
+\end{itemize}
+
+\subsubsection{MIDI Notes and Tuning}
+In music, frequency is mapped to discrete pitches using the MIDI note scale. The standard reference pitch is $A_4 = 440 \text{ Hz}$, which corresponds to MIDI note 69[cite: 152, 160, 162, 163]. An octave consists of 12 semitones, and each semitone is divided into 100 cents (totaling 1200 cents per octave) [cite: 161, 164, 165, 172-174]. 
+
+The ratio between two subsequent semitones is constant:
+\begin{equation}
+    \frac{F(p+1)}{F(p)} = 2^{\frac{1}{12}} \approx 1.059 \quad \text{[cite: 166-168]}
+\end{equation}
+
+The formula to map a MIDI pitch index ($p$) to frequency ($F$) is:
+\begin{equation}
+    F(p) = 2^{\frac{p-69}{12}} \cdot 440 \quad \text{[cite: 159, 160]}
+\end{equation}
+
+\subsection{Sound Power, Intensity, and Decibels}
+\textbf{Sound Power} is the rate at which energy is transferred or emitted by a source in all directions, measured in Watts (W) [cite: 176, 179-181, 185]. 
+\textbf{Sound Intensity} ($I$) is the sound power per unit area, measured in $W/m^2$ [cite: 186-189].
+
+The range of human hearing spans 13 orders of magnitude[cite: 200]:
+\begin{itemize}
+    \item \textbf{Threshold of Hearing (TOH):} $10^{-12} \text{ W}/m^2$[cite: 191, 194, 198].
+    \item \textbf{Threshold of Pain (TOP):} $1 \text{ W}/m^2$[cite: 192, 195, 199].
+\end{itemize}
+
+Because of this massive range, we measure intensity using a logarithmic scale: \textbf{Decibels (dB)}[cite: 205, 209]. Intensity Level is the ratio between a given intensity and the reference TOH[cite: 210, 217]:
+\begin{equation}
+    dB(I) = 10 \cdot \log_{10}\left(\frac{I}{I_{TOH}}\right) \quad \text{[cite: 213, 214]}
+\end{equation}
+\textit{Note: For every increase of $\sim 3\text{ dB}$, the sound intensity doubles[cite: 215, 218]. Loudness is the subjective perception of this intensity, measured in phons, and it depends on age, duration, and frequency [cite: 216, 219-222].}
+
+\subsection{Timbre and Sound Envelopes}
+\textbf{Timbre} is the "color" of a sound. It explains why two sounds with the exact same intensity, frequency, and duration (e.g., a piano and a violin playing the same note) sound different [cite: 223, 224, 226-230]. Timbre is multidimensional and is described subjectively (bright, dark, dull, harsh, warm)[cite: 231, 235, 237]. It is physically determined by the harmonic content, frequency/amplitude modulation, and the sound envelope [cite: 238-240].
+
+\subsubsection{The ADSR Envelope}
+The amplitude envelope defines how a sound evolves over time and is traditionally modeled using four stages [cite: 241-243]:
+\begin{enumerate}
+    \item \textbf{Attack (A):} The time taken for initial run-up of level from nil to peak.
+    \item \textbf{Decay (D):} The time taken for the subsequent run down from the attack level to the designated sustain level.
+    \item \textbf{Sustain (S):} The level during the main sequence of the sound's duration.
+    \item \textbf{Release (R):} The time taken for the level to decay from the sustain level to zero.
+\end{enumerate}
+
+\vspace{0.5cm}
+% --- DIAGRAM 3: ADSR ENVELOPE ---
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.7\textwidth]{adsr_envelope.png}
+    \caption{Placeholder for: A graph of Amplitude over Time showing the Attack, Decay, Sustain, and Release (ADSR) phases. [cite: 244-249]}
+    \label{fig:adsr}
+\end{figure}
+
+\subsubsection{Harmonics and Modulation}
+A complex sound is a superimposition of sinusoids [cite: 253-255]. 
+\begin{itemize}
+    \item \textbf{Partials and Harmonics:} A partial is a sinusoid used to describe a complex sound[cite: 256, 257, 264]. The lowest partial is the \textit{fundamental frequency} ($f_1$)[cite: 258, 259]. Harmonic partials are integer multiples of the fundamental (e.g., $f_2 = 2 \cdot f_1$, $f_3 = 3 \cdot f_1$)[cite: 260, 265, 266, 270].
+    \item \textbf{Inharmonicity:} Occurs when the constituent frequencies deviate from perfect harmonic ratios [cite: 261-263, 271].
+    \item \textbf{Frequency Modulation:} A periodic variation in frequency, also known as Vibrato, used for expressive purposes in music [cite: 268, 272-275].
+\end{itemize}
+
+% ==========================================
+% SECTION 2: DIGITAL AUDIO REPRESENTATION
+% ==========================================
+\section{Digital Audio Representation}
+
+To process sound using computers or machine learning models, the continuous physical wave must be converted into a digital format.
+
+\subsection{Analog vs. Digital Signals}
+\begin{itemize}
+    \item \textbf{Analog Signal:} A continuous representation of sound, containing infinite values for both time and amplitude [cite: 278-281, 285].
+    \item \textbf{Digital Signal:} A sequence of discrete values representing the sound wave at specific moments in time[cite: 282, 284, 286].
+\end{itemize}
+
+The conversion process from the physical world to the digital world (and back) involves:
+\begin{enumerate}
+    \item \textbf{Microphone:} Captures the physical sound wave.
+    \item \textbf{Analog-to-Digital Converter (ADC):} Transforms the continuous electrical signal into a discrete digital sequence[cite: 390, 393].
+    \item \textbf{Digital-to-Analog Converter (DAC):} Translates the digital signal back into an analog voltage[cite: 391].
+    \item \textbf{Speaker:} Converts the voltage back into physical air pressure waves[cite: 394].
+\end{enumerate}
+
+\subsection{Sampling and Pulse Code Modulation (PCM)}
+The standard method for digitizing audio is \textbf{Pulse Code Modulation (PCM)}[cite: 289]. The first step of PCM is \textbf{Sampling}.
+
+Sampling involves taking measurements of the analog signal at equidistant periods in time[cite: 290, 297, 298]. 
+If $T$ is the period between samples, the sample points $t_n$ are defined as:
+\begin{equation}
+    t_n = n \cdot T \quad \text{[cite: 299]}
+\end{equation}
+
+The \textbf{Sampling Rate} ($S_r$) is the number of samples taken per second, which is the inverse of the period:
+\begin{equation}
+    S_r = \frac{1}{T} \quad \text{[cite: 300, 304-306]}
+\end{equation}
+
+A higher sampling rate captures more information (more bars under the curve), reducing the difference between the original continuous curve and the digitized representation, which leads to fewer errors [cite: 308-313].
+
+\vspace{0.5cm}
+% --- DIAGRAM 4: CONTINUOUS VS DISCRETE SAMPLING ---
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.8\textwidth]{sampling_rate_comparison.png}
+    \caption{Placeholder for: A visual comparison of a continuous analog sine wave alongside two digital, quantized representations: one with a low sampling rate (showing a jagged, blocky curve) and one with a high sampling rate (closely hugging the original wave).}
+    \label{fig:sampling_comparison}
+\end{figure}
+
+\subsection{The Nyquist-Shannon Theorem}
+Why do standard CDs use a sampling rate of exactly 44.1 kHz? This is dictated by the \textbf{Nyquist frequency} ($f_N$) [cite: 315-317].
+
+The Nyquist frequency defines the absolute upper bound of frequency that a digital system can capture without creating audio artifacts[cite: 320, 321]. It is exactly half of the sampling rate:
+\begin{equation}
+    f_N = \frac{S_r}{2} \quad \text{[cite: 318]}
+\end{equation}
+
+For a CD with $S_r = 44,100 \text{ Hz}$:
+\begin{equation}
+    f_N(\text{CD}) = \frac{44,100}{2} = 22,050 \text{ Hz} \quad \text{[cite: 322]}
+\end{equation}
+Because human hearing tops out around 20,000 Hz, a 44.1 kHz sampling rate is perfectly suited to encompass the entire range of human auditory perception while leaving a small buffer[cite: 121, 327].
+
+\subsection{Bandlimiting and Aliasing}
+If a digital system attempts to sample a frequency that is \textit{higher} than the Nyquist frequency, it cannot mathematically represent it. Instead, the high frequency wraps around and is incorrectly recorded as a lower frequency. This is a severe form of distortion known as \textbf{Aliasing} [cite: 323-326, 329, 330, 1041].
+
+To prevent Aliasing, an Analog-to-Digital Converter must employ \textbf{Bandlimiting} \textit{before} the sampling process occurs[cite: 981, 986, 987]. 
+
+\begin{itemize}
+    \item \textbf{Low Pass Filter (LPF):} A filter is applied to the incoming analog signal to strip away (attenuate) all frequencies above the Nyquist limit[cite: 995, 996]. 
+    \item \textbf{The Roll-off:} In practice, a filter cannot cut off frequencies instantaneously like a brick wall. It requires a "ramp down" or buffer zone to smoothly attenuate the signal[cite: 1008, 1010, 1014, 1028]. This is why the CD sample rate ($44.1 \text{ kHz}$) has a Nyquist limit ($22.05 \text{ kHz}$) that is slightly higher than the human hearing limit ($20 \text{ kHz}$)—it leaves a $2.05 \text{ kHz}$ buffer for the anti-aliasing filter to roll off safely.
+\end{itemize}
+
+\vspace{0.5cm}
+% --- DIAGRAM 5: ALIASING AND BANDLIMITING ---
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.8\textwidth]{aliasing_bandpass_filter.png}
+    \caption{Placeholder for: Two diagrams. Top: A high-frequency signal being sampled too slowly, resulting in the digital points forming a completely different, lower-frequency "alias" wave. Bottom: A frequency spectrum graph showing a Low Pass Filter cutting off frequencies just before the Nyquist limit ($f_N$).}
+    \label{fig:aliasing_bandlimiting}
+\end{figure}
+
+% ==========================================
+% SECTION 3: ADVANCED QUANTIZATION & NOISE SHAPING
+% ==========================================
+\section{Advanced Quantization and Noise Shaping}
+
+Once an analog signal is sampled in time, its amplitude must be discretized. This process, known as quantization, maps continuous amplitude values to the nearest discrete measure available [cite: 336-338, 1096, 1097]. 
+
+\subsection{Bit Depth, Resolution, and Dynamic Range}
+The accuracy of the quantization is defined by the \textbf{Bit Depth} ($Q$), which determines the resolution on the y-axis (amplitude)[cite: 346, 348, 349, 1080].
+\begin{itemize}
+    \item A system with a bit depth of $Q$ has $2^Q$ discrete quantization levels[cite: 1092, 1121].
+    \item Standard CD audio uses a 16-bit depth, providing $2^{16} = 65,536$ discrete amplitude levels [cite: 350-354, 1127].
+    \item High-resolution audio often uses 24-bit depth, providing $2^{24} \approx 16.7$ million levels[cite: 1105, 1127].
+\end{itemize}
+
+\textbf{Dynamic Range (DR)} is the difference between the highest (loudest) and lowest (quietest) signal amplitudes a system can record without clipping or getting lost in noise [cite: 371-373, 1086, 1087]. Higher resolution directly correlates to a larger dynamic range[cite: 374].
+
+\subsection{Quantization Error and SQNR}
+Because quantization forces a continuous value to the nearest discrete step, it inherently introduces rounding errors. The maximum quantization error for a uniform step size $S$ is:
+\begin{equation}
+    \epsilon_{max} = \pm \frac{S}{2} \quad \text{[cite: 1263]}
+\end{equation}
+
+This error manifests audibly as a low-level hiss, known as the noise floor[cite: 1114]. The relationship between the maximum signal strength and the quantization noise is defined by the \textbf{Signal-to-Quantization Noise Ratio (SQNR)}. 
+
+The theoretical SQNR can be approximated using the rule of thumb that every added bit yields roughly 6.02 dB of dynamic range:
+\begin{equation}
+    SQNR_{dB} \approx 6.02 \times Q \quad \text{[cite: 385, 386, 1173]}
+\end{equation}
+
+For standard bit depths:
+\begin{itemize}
+    \item \textbf{16-bit audio:} $\approx 96 \text{ dB}$ SQNR. The noise floor begins to be audible in extremely quiet environments [cite: 1156, 1187-1189].
+    \item \textbf{24-bit audio:} $\approx 144 \text{ dB}$ SQNR. This exceeds the dynamic range of the human ear (Threshold of Hearing to Threshold of Pain is roughly 130 dB), meaning the quantization noise is fundamentally inaudible [cite: 1158-1165, 1174, 1175].
+\end{itemize}
+
+\subsection{Quantization Noise Characteristics and Shaping}
+Quantization error does not produce pure "white noise." Instead, the noise is a function of the underlying audio signal itself[cite: 1135, 1136, 1140]. 
+
+To mitigate the perceptibility of this noise without simply increasing the bit depth (which increases file size by 50\% from 16 to 24 bits [cite: 1182-1184]), audio engineers use \textbf{Noise Shaping} (often combined with Dithering). This technique shifts the balance of the noise power from the most sensitive frequencies of human hearing (the midrange) to higher frequencies (approaching the 20 kHz limit) outside the easily audible spectrum [cite: 1211-1215].
+
+\subsection{Uniform vs. Non-Uniform Quantization}
+\begin{itemize}
+    \item \textbf{Uniform Quantization:} The representation level step size ($S$) remains constant across the entire amplitude range[cite: 1222, 1225]. It is often implemented as:
+    \begin{itemize}
+        \item \textit{Midtread:} The origin ($0$) lies in the middle of a quantizer "tread" (horizontal step)[cite: 1231, 1232, 1239, 1240].
+        \item \textit{Midrise:} The origin ($0$) lies in the middle of a "rise" (vertical transition)[cite: 1244, 1251, 1252].
+    \end{itemize}
+    \item \textbf{Non-Uniform Quantization:} The step size ($S$) varies according to the signal level[cite: 1227, 1228, 1254]. Uniform quantization is inefficient for signals like human speech, which have many low-amplitude components and occasional high-amplitude peaks[cite: 1229, 1230]. Non-uniform quantization uses smaller step sizes for low amplitudes (preserving detail) and larger step sizes for high amplitudes.
+\end{itemize}
+
+\vspace{0.5cm}
+% --- DIAGRAM 6: MIDTREAD VS MIDRISE ---
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.8\textwidth]{midtread_midrise_quantizer.png}
+    \caption{Placeholder for: A side-by-side staircase graph showing Midtread quantization (where zero amplitude is a flat step) and Midrise quantization (where zero amplitude is a vertical jump). [cite: 1233-1250]}
+    \label{fig:quantizer_types}
+\end{figure}
+
+\subsection{Companding ($\mu$-Law and A-Law)}
+Non-uniform quantization is practically achieved through \textbf{Companding}—a portmanteau of \textit{Compressing} at the transmitter and \textit{Expanding} at the receiver [cite: 1256-1259]. 
+
+Because the inverse nature of the compressor and expander cancel out, the overall characteristic remains linear, but the intermediate digital representation prioritizes lower amplitudes [cite: 1271, 1272, 1274-1276]. There are two primary standards for this:
+
+\subsubsection{$\mu$-Law (Used in US, Canada, Japan)}
+The compression characteristic is defined as:
+\begin{equation}
+    |v| = \frac{\log(1 + \mu|m|)}{\log(1 + \mu)} \quad \text{[cite: 1278-1280]}
+\end{equation}
+Where:
+\begin{itemize}
+    \item $m$ is the normalized input voltage.
+    \item $v$ is the normalized output voltage.
+    \item $\mu$ is a positive constant (typically $\mu = 255$).
+\end{itemize}
+
+\subsubsection{A-Law (Used in Europe)}
+A piecewise approach using the constant $A$ (typically $A \approx 87.6$, noted as $\sim 100$ in practical texts)[cite: 1284, 1287, 1288]:
+\begin{equation}
+    |v| = 
+    \begin{cases} 
+      \frac{A|m|}{1 + \log A} & 0 \le |m| \le \frac{1}{A} \\
+      \frac{1 + \log(A|m|)}{1 + \log A} & \frac{1}{A} \le |m| \le 1 
+    \end{cases} \quad \text{[cite: 1285]}
+\end{equation}
+
+\vspace{0.5cm}
+% --- DIAGRAM 7: COMPANDING CURVES ---
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.6\textwidth]{companding_curves_A_law.png}
+    \caption{Placeholder for: A graph showing companding curves for A-law, demonstrating a linear slope at low amplitudes that transitions into a logarithmic curve at higher amplitudes, mapped between $|m|$ and $|v|$. [cite: 1267, 1268, 1286, 1289, 1294, 1296]}
+    \label{fig:companding_curves}
+\end{figure}
+
+% ==========================================
+% SECTION 4: FEATURE EXTRACTION PIPELINE & FRAMING
+% ==========================================
+\section{Feature Extraction Pipeline and Framing}
+
+To feed audio into traditional Machine Learning or Deep Learning models, the raw digital signal must be transformed into structured features (either a vector or a matrix)[cite: 526, 553].
+
+\subsection{The General Feature Pipeline}
+The standard process for extracting frequency-domain features (like Spectrograms or MFCCs) follows this sequence [cite: 515-530, 546-556]:
+\begin{enumerate}
+    \item \textbf{Sound Input} $\rightarrow$ \textbf{ADC (Analog-to-Digital Converter)}
+    \item \textbf{Framing:} Splitting the continuous digital signal into short chunks.
+    \item \textbf{Windowing:} Applying a mathematical function to smooth the edges of each frame.
+    \item \textbf{Fourier Transform (FT):} Converting the time-domain frame into the frequency domain.
+    \item \textbf{Feature Computation:} Aggregating values to generate a feature vector/matrix.
+\end{enumerate}
+
+\subsection{Framing}
+Because human speech and music change rapidly over time, analyzing a whole audio file at once loses the temporal context (the "when"). Instead, we bundle a set number of consecutive samples into a \textbf{Frame}[cite: 520, 521].
+
+A frame represents a perceivable audio chunk. For example, if sampling at $44.1 \text{ kHz}$, a duration of a single sample is $0.0227 \text{ ms}$ [cite: 532-534]. Because the human ear's time resolution is roughly $10 \text{ ms}$[cite: 535], frames are typically sized between $20 \text{ ms}$ and $50 \text{ ms}$.
+\begin{itemize}
+    \item \textbf{Frame Size ($K$):} The number of samples per frame. This is usually chosen as a power of 2 (e.g., 256, 512, 1024, 2048) to maximize the computation speed of the Fast Fourier Transform (FFT) [cite: 536-543].
+    \item \textbf{Frame Duration ($d_f$):} Calculated as $d_f = \frac{1}{S_r} \cdot K$[cite: 544, 545].
+\end{itemize}
+
+\subsection{The Problem: Spectral Leakage}
+A major issue arises when applying the Fourier Transform to discrete frames. The FT assumes that the signal within the frame is a perfect, infinitely repeating periodic signal [cite: 557-560]. 
+
+However, because we arbitrarily cut the audio, the signal at the endpoints of the frame is often discontinuous (e.g., the wave doesn't perfectly end at zero). These sudden, sharp discontinuities do not exist in the original signal. When transformed, the math interprets these sharp jumps as \textbf{high-frequency artifacts}, causing the energy of the true frequencies to "leak" into neighboring, incorrect frequency bins [cite: 561-578].
+
+\vspace{0.5cm}
+% --- DIAGRAM 8: SPECTRAL LEAKAGE ---
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.7\textwidth]{spectral_leakage_discontinuity.png}
+    \caption{Placeholder for: A graph showing an abruptly chopped continuous waveform inside a frame. The start and end points do not align, illustrating the discontinuity that causes spectral leakage. [cite: 563, 564]}
+    \label{fig:spectral_leakage}
+\end{figure}
+
+\subsection{The Solution: Windowing}
+To prevent spectral leakage, we apply a \textbf{Windowing Function} to each frame \textit{before} the Fourier Transform[cite: 579, 580]. 
+
+A windowing function forces the amplitude of the samples at both ends of the frame to smoothly taper down to zero, artificially creating a periodic signal without sharp discontinuities[cite: 581, 582, 586, 589].
+
+\subsubsection{The Hann Window}
+One of the most common window functions is the \textbf{Hann Window}. For a frame of size $K$, the window weight $w(k)$ for the $k$-th sample is:
+\begin{equation}
+    w(k) = 0.5 \cdot \left(1 - \cos\left(\frac{2\pi k}{K-1}\right)\right) \quad \text{for } k = 0, \dots, K-1 \quad \text{[cite: 587, 588]}
+\end{equation}
+
+The windowed signal $S_w(k)$ is the element-wise multiplication of the original signal $S(k)$ and the window weights $w(k)$:
+\begin{equation}
+    S_w(k) = S(k) \cdot w(k) \quad \text{[cite: 594]}
+\end{equation}
+
+\vspace{0.5cm}
+% --- DIAGRAM 9: HANN WINDOW ---
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.6\textwidth]{hann_window_curve.png}
+    \caption{Placeholder for: A bell-shaped curve representing the Hann Window, starting at 0, rising to 1.0 at the center, and returning to 0 at the end of the frame. [cite: 583-585, 590-593]}
+    \label{fig:hann_window}
+\end{figure}
+
+\subsection{Overlapping Frames and Hop Length}
+Windowing solves spectral leakage but introduces a new problem: because the ends of the frame are forced to zero, we lose valuable acoustic signal information at the boundaries [cite: 604-608].
+
+The solution is to use \textbf{Overlapping Frames}. Instead of moving the frame window sequentially by the full frame size $K$, we slide it by a smaller amount, known as the \textbf{Hop Length}.
+\begin{itemize}
+    \item Usually, frames are overlapped by $\ge 50\%$[cite: 612].
+    \item This ensures that the information attenuated at the edge of one window is captured at the center (the peak) of the subsequent window [cite: 609-613].
+\end{itemize}
+
+\vspace{0.5cm}
+% --- DIAGRAM 10: OVERLAPPING FRAMES ---
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.8\textwidth]{overlapping_frames_hop_length.png}
+    \caption{Placeholder for: A diagram showing a continuous waveform with multiple overlapping Hann windows (A, B, C). The distance between the start of Window A and Window B is marked as the "Hop Length". [cite: 614-617]}
+    \label{fig:overlapping_frames}
+\end{figure}
+
+% ==========================================
+% SECTION 5: TIME-DOMAIN AUDIO FEATURES
+% ==========================================
+\section{Time-Domain Audio Features}
+
+Time-domain features are extracted directly from the raw waveform of the audio signal[cite: 444, 446]. They are generally statistical features that help describe the physical properties of the sound over time, such as loudness and noisiness[cite: 408]. 
+
+In the formulas below:
+\begin{itemize}
+    \item $t$ represents the current frame number.
+    \item $K$ represents the frame size (number of samples per frame).
+    \item $s(k)$ represents the amplitude of the $k$-th sample[cite: 630].
+\end{itemize}
+
+\subsection{Amplitude Envelope (AE)}
+The Amplitude Envelope provides a rough idea of the loudness of a signal[cite: 619, 632]. It is calculated by finding the maximum absolute amplitude value among all samples within a single frame[cite: 624].
+
+The formula for the Amplitude Envelope at frame $t$ is:
+\begin{equation}
+    AE_t = \max_{k = t \cdot K}^{(t+1) \cdot K - 1} |s(k)| \quad \text{[cite: 622, 625-628]}
+\end{equation}
+
+\textbf{Characteristics \& Applications:}
+\begin{itemize}
+    \item \textbf{Sensitivity:} Because it only looks at the absolute maximum value, the AE is highly sensitive to outliers (e.g., a single anomalous loud click)[cite: 633].
+    \item \textbf{Use Cases:} It is highly useful for \textit{Onset Detection} (finding exactly when a note begins) and rudimentary music genre classification[cite: 635, 636].
+\end{itemize}
+
+\subsection{Root Mean Square Energy (RMSE)}
+Root Mean Square Energy is another indicator of loudness, but it provides a more accurate representation of the overall energy of the frame by aggregating all samples rather than just taking the maximum [cite: 637-640, 646]. 
+
+It is calculated by taking the sum of the squared energies of each sample, dividing by the frame size, and taking the square root:
+\begin{equation}
+    RMSE_t = \sqrt{ \frac{1}{K} \sum_{k = t \cdot K}^{(t+1) \cdot K - 1} s(k)^2 } \quad \text{[cite: 641-645, 650]}
+\end{equation}
+
+\textbf{Characteristics \& Applications:}
+\begin{itemize}
+    \item \textbf{Sensitivity:} Unlike the Amplitude Envelope, RMSE is much less sensitive to outliers because the energy is averaged across the entire frame[cite: 652].
+    \item \textbf{Use Cases:} Widely used for audio segmentation (separating silence from speech/music) and music genre classification[cite: 655, 656].
+\end{itemize}
+
+\vspace{0.5cm}
+% --- DIAGRAM 11: AE VS RMSE ---
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.8\textwidth]{ae_vs_rmse_graph.png}
+    \caption{Placeholder for: A single waveform graph overlaid with two lines: one tightly hugging the highest peaks (Amplitude Envelope) and a smoother, lower line tracking the average energy (RMSE).}
+    \label{fig:ae_vs_rmse}
+\end{figure}
+
+\subsection{Zero Crossing Rate (ZCR)}
+The Zero Crossing Rate measures the number of times a signal crosses the horizontal zero axis (i.e., transitions from a positive amplitude to a negative amplitude, or vice versa) within a given frame [cite: 657-662].
+
+To compute this, we compare the signs of consecutive samples. The formula uses the signum function ($\text{sgn}$), which outputs $+1$ for positive numbers, $-1$ for negative numbers, and $0$ if the value is zero [cite: 665-676]:
+\begin{equation}
+    ZCR_t = \frac{1}{2} \sum_{k = t \cdot K}^{(t+1) \cdot K - 1} |\text{sgn}(s(k)) - \text{sgn}(s(k+1))| \quad \text{[cite: 663, 664]}
+\end{equation}
+
+\textit{Note: Multiplying by $\frac{1}{2}$ ensures that a single crossing (which creates a difference of $|1 - (-1)| = 2$) is counted as $1$ [cite: 681-686].}
+
+\textbf{Characteristics \& Applications:}
+\begin{itemize}
+    \item \textbf{Noisiness Indicator:} Highly noisy, aperiodic sounds (like a cymbal crash or a snare drum) cross the zero line erratically and frequently, yielding a high ZCR. Smooth, periodic sounds (like a sustained vocal note) yield a low ZCR.
+    \item \textbf{Use Cases:} 
+    \begin{itemize}
+        \item Recognition of percussive versus pitched sounds[cite: 687, 691].
+        \item Rudimentary monophonic pitch estimation [cite: 694-697].
+        \item Voice/unvoiced decisions in speech signal processing (distinguishing between vowels and noisy consonants like 's' or 'sh')[cite: 699].
+    \end{itemize}
+\end{itemize}
+
+\vspace{0.5cm}
+% --- DIAGRAM 12: ZERO CROSSING RATE ---
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.7\textwidth]{zero_crossing_rate.png}
+    \caption{Placeholder for: A zoomed-in waveform showing distinct points where the line crosses the horizontal 0-axis, with red circles highlighting each zero-crossing event.}
+    \label{fig:zero_crossing}
+\end{figure}
+
+% ==========================================
+% SECTION 6: FREQUENCY-DOMAIN ANALYSIS & TRANSFORMS
+% ==========================================
+\section{Frequency-Domain Analysis and Transforms}
+
+While time-domain features are useful, audio analysis heavily relies on the frequency domain. To transition from raw waveforms to frequency data, we use the Fourier Transform.
+
+\subsection{The Fourier Transform (FT)}
+The Fourier Transform compares the raw audio signal with sinusoids of various frequencies [cite: 701-704]. 
+For each frequency, it determines a \textbf{Magnitude} and a \textbf{Phase} [cite: 703, 706-710]. A high magnitude indicates a high degree of similarity between the audio signal and that specific sinusoidal frequency [cite: 705-706].
+
+Mathematically, to find the maximum area (which correlates to the magnitude) for a given frequency $f$, the transform optimizes the phase $\varphi \in [0, 1)$ by calculating the integral of the signal multiplied by the sinusoid:
+\begin{equation}
+    \text{Area} = \int s(t) \cdot \sin(2\pi \cdot ft - \varphi) \, dt \quad \text{[cite: 727, 743]}
+\end{equation}
+
+\textbf{Reconstructing the Signal:}
+Because the original signal and its Fourier Transform contain the exact same information, the process is perfectly reversible [cite: 747-753]. By superimposing all the calculated sinusoids—weighting them by their relative magnitudes and applying their relative phases—you can completely reconstruct the original signal using the \textbf{Inverse Fourier Transform} [cite: 748-751, 756].
+
+\subsection{Short-Time Fourier Transform (STFT)}
+A major problem with the standard Fourier Transform is that while it tells us \textit{what} frequencies are present in a signal, it loses all information about \textit{when} those frequencies occurred [cite: 764-768].
+
+To resolve this, we use the \textbf{Short-Time Fourier Transform (STFT)}. Instead of performing the FT on the whole duration of the audio, we apply the Discrete Fourier Transform (DFT) to small, windowed segments (frames) [cite: 769-780].
+
+The standard DFT for a sequence $x(n)$ is:
+\begin{equation}
+    X(k) = \sum_{n=0}^{N-1} x(n) \cdot e^{-i 2\pi n \frac{k}{N}} \quad \text{[cite: 782]}
+\end{equation}
+
+The STFT incorporates framing (with a hop size $H$) and a windowing function $w(n)$:
+\begin{equation}
+    S(m,k) = \sum_{n=0}^{N-1} x(n+mH) \cdot w(n) \cdot e^{-i 2\pi n \frac{k}{N}} \quad \text{[cite: 782]}
+\end{equation}
+Where:
+\begin{itemize}
+    \item $m$ is the index of time (frame number)[cite: 783].
+    \item $k$ is the frequency bin[cite: 784].
+    \item $N$ is the frame size[cite: 785].
+\end{itemize}
+
+\textbf{The Time-Frequency Trade-off:}
+There is a fundamental trade-off governed by the frame size parameter. Increasing the frame size improves frequency resolution but worsens time resolution, and vice versa [cite: 786-789].
+
+\subsection{Spectrograms}
+A spectrogram is the ultimate visual representation of audio for machine learning[cite: 791, 792]. It is essentially a heatmap constructed by plotting the time frames ($m$) on the x-axis and the frequency bins ($k$) on the y-axis[cite: 794, 795, 805].
+
+It is calculated by taking the squared magnitude of the STFT output:
+\begin{equation}
+    Y(m,k) = |S(m,k)|^2 \quad \text{[cite: 796]}
+\end{equation}
+
+The color intensity (or Z-axis) at any point on the heatmap represents the amplitude, showing exactly how different frequency components evolve over time [cite: 808-811].
+
+\vspace{0.5cm}
+% --- DIAGRAM 13: STFT TO SPECTROGRAM ---
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.8\textwidth]{spectrogram_heatmap.png}
+    \caption{Placeholder for: A 3D-style visualization showing a series of 2D frequency spectra (from individual STFT frames) being stacked side-by-side to form a continuous 2D Spectrogram heatmap.}
+    \label{fig:spectrogram}
+\end{figure}
+
+\subsection{Spectral Centroid}
+The Spectral Centroid is a frequency-domain feature commonly used in audio classification [cite: 948-949]. It represents the "center of gravity" of the magnitude spectrum[cite: 950].
+
+It indicates the frequency band where the majority of the audio's energy is concentrated, which serves as a highly reliable measure of the \textbf{brightness} of a sound [cite: 951-953]. It is calculated as the weighted mean of the frequencies:
+\begin{equation}
+    SC_t = \frac{\sum_{n=1}^{N} m_t(n) \cdot n}{\sum_{n=1}^{N} m_t(n)} \quad \text{[cite: 954-955]}
+\end{equation}
+Where:
+\begin{itemize}
+    \item $n$ is the frequency bin[cite: 956].
+    \item $m_t(n)$ is the magnitude of bin $n$ at frame $t$ (acting as the weight)[cite: 958].
+\end{itemize}
+
+\vspace{0.5cm}
+% --- DIAGRAM 14: SPECTRAL CENTROID ---
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.7\textwidth]{spectral_centroid.png}
+    \caption{Placeholder for: A frequency spectrum line graph with a vertical line drawn down the middle of the "mass" of the curve, representing the center of gravity or Spectral Centroid.}
+    \label{fig:spectral_centroid}
+\end{figure}
+
+% ==========================================
+% SECTION 7: PERCEPTUAL FEATURES & CEPSTRAL ANALYSIS
+% ==========================================
+\section{Perceptual Features and Cepstral Analysis}
+
+Human hearing is not linear; we are much more sensitive to differences in low frequencies than in high frequencies. To make audio models learn the way humans perceive sound, we apply perceptual scaling.
+
+\subsection{The Mel Scale and Mel-Spectrograms}
+The \textbf{Mel Scale} is a perceptually relevant scale of pitch [cite: 826-833]. On this scale, equal distances sound to humans like equal distances in pitch. By definition, $1000 \text{ Hz} = 1000 \text{ Mel}$ [cite: 827-828].
+
+The standard formula to convert standard frequency ($f$) to the Mel scale ($m$) is:
+\begin{equation}
+    m = 2595 \cdot \log_{10}\left(1 + \frac{f}{700}\right) \quad \text{[cite: 829]}
+\end{equation}
+\textit{Note: Some older texts approximate the denominator as 500, but 700 is the standard reference.}
+
+To reverse the process and convert Mel back to Hertz:
+\begin{equation}
+    f = 700 \cdot \left(10^{\frac{m}{2595}} - 1\right) \quad \text{[cite: 838]}
+\end{equation}
+
+By applying this mapping to a standard Spectrogram, we create a \textbf{Mel-Spectrogram}, which is widely considered the ideal audio feature for modern machine learning, especially for CNNs and Transformers [cite: 817-823].
+
+\subsection{Extracting Mel Filter Banks}
+The process of constructing the perceptual representation involves several steps [cite: 839-850]:
+\begin{enumerate}
+    \item Extract the STFT of the raw signal.
+    \item Convert the resulting amplitude to Decibels (dB).
+    \item Convert the lowest and highest frequencies of the spectrum to the Mel scale[cite: 862].
+    \item Choose a hyperparameter for the number of Mel bands (typically 40, 60, 90, or 128 depending on the problem) [cite: 851-859].
+    \item Create equally spaced points along the Mel scale based on the chosen number of bands [cite: 864-867].
+    \item Convert these equally spaced Mel points back into Hz and round to the nearest frequency bin [cite: 872-873].
+    \item Create overlapping triangular filters and apply these \textbf{Mel Filter Banks} to the spectrogram[cite: 850, 874].
+\end{enumerate}
+
+\vspace{0.5cm}
+% --- DIAGRAM 15: MEL FILTER BANKS ---
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.8\textwidth]{mel_filter_banks_triangles.png}
+    \caption{Placeholder for: A graph showing a series of triangular overlapping filters along the x-axis. The triangles are narrow and densely packed at the lower frequencies, and become wider and more spread out at higher frequencies, illustrating the logarithmic nature of the Mel scale.}
+    \label{fig:mel_filter_banks}
+\end{figure}
+
+\subsection{Cepstral Analysis and the Source-Filter Model}
+To understand MFCCs, we must first understand the \textbf{Cepstrum} (a play on the word "Spectrum") and how human speech is generated physically.
+
+The \textbf{Source-Filter Model} defines human speech as a combination of two elements [cite: 896-904]:
+\begin{itemize}
+    \item \textbf{The Source (Glottal Pulse):} The raw, buzzing sound created by the vocal cords vibrating ($e(t)$).
+    \item \textbf{The Filter (Vocal Tract):} The shape of your throat, mouth, and tongue, which filters the source sound and gives speech its distinct phonetic timbres ($h(t)$).
+\end{itemize}
+
+In the time domain, speech is the convolution of these two:
+\begin{equation}
+    x(t) = e(t) * h(t) \quad \text{[cite: 909]}
+\end{equation}
+
+In the frequency domain, this convolution becomes multiplication:
+\begin{equation}
+    X(f) = E(f) \cdot H(f) \quad \text{[cite: 910]}
+\end{equation}
+
+Because machine learning algorithms struggle to un-mix multiplied signals, we apply a logarithm to convert the multiplication into simple addition:
+\begin{equation}
+    \log(X(f)) = \log(E(f)) + \log(H(f)) \quad \text{[cite: 911]}
+\end{equation}
+
+By taking the Inverse Fourier Transform of this logarithmic spectrum, we obtain the \textbf{Cepstrum}, which successfully separates the fast-moving vocal cord frequencies from the slow-moving vocal tract shapes (formants) [cite: 880-888].
+
+\vspace{0.5cm}
+% --- DIAGRAM 16: SOURCE FILTER MODEL ---
+\begin{figure}[h]
+    \centering
+    % \includegraphics[width=0.8\textwidth]{source_filter_model.png}
+    \caption{Placeholder for: A visual workflow showing a rigid "Glottal Pulse" waveform passing through a "Vocal Tract" filter to output a complex "Speech Signal". [cite: 897-904]}
+    \label{fig:source_filter}
+\end{figure}
+
+\subsection{Mel Frequency Cepstral Coefficients (MFCC)}
+The MFCC feature set is a highly compressed representation of the spectral envelope, making it extremely popular for traditional Machine Learning (like GMMs or SVMs) [cite: 939-940].
+
+The processing pipeline is strictly ordered to maintain perceptual relevance [cite: 912-923]:
+\begin{enumerate}
+    \item \textbf{Waveform:} The raw digital audio.
+    \item \textbf{DFT:} Convert to the frequency domain spectrum.
+    \item \textbf{Mel Scaling:} Apply Mel Filter banks to mimic human pitch perception.
+    \item \textbf{Log-Amplitude:} Convert magnitudes to logarithms.
+    \item \textbf{Discrete Cosine Transform (DCT):} Applied instead of an Inverse Fourier Transform. The DCT yields purely real-valued coefficients and heavily decorrelates the energy across the different Mel bands [cite: 924-931].
+\end{enumerate}
+
+\textbf{Dimensionality and Usage:}
+Usually, only the first 12 or 13 coefficients are kept, because the lowest coefficients capture the large-scale spectral envelope (formants), ignoring the fine, noisy harmonic structures [cite: 933-934, 940-941]. It is common to append "delta" (velocity) and "delta-delta" (acceleration) coefficients to track how the sound changes over time, bringing the total to 39 coefficients per frame [cite: 936-937].
+
+\textbf{Advantages vs. Disadvantages:}
+\begin{itemize}
+    \item \textit{Advantages:} Highly compressed, captures the most important speech structures (timbre/phonemes), discards irrelevant fine-grained details [cite: 939-941].
+    \item \textit{Disadvantages:} Very sensitive and not robust to background noise. It also involves extensive knowledge engineering and is a destructive process (meaning you cannot accurately synthesize or reconstruct the original audio from MFCCs) [cite: 942-945].
+\end{itemize}
+
+\end{document}

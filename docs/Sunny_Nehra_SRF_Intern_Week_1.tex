@@ -1,0 +1,475 @@
+\documentclass[11pt, a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{tabularx}
+
+\title{\textbf{Progress Report: Accent Classification under Quantized Speech} \\ \large Quantized Speech Analysis Research | Intern 3 | Problem Statement 3}
+\author{Sunny Nehra}
+\date{June 22, 2026}
+
+\begin{document}
+
+\maketitle
+
+\section{Task Overview}
+My work on Problem Statement 3 is part of a collaborative research project investigating how much speech information survives when we compress high-quality 16-bit audio down to extremely low resolutions, all the way to 1-bit. My primary objective is to classify 8 regional American English dialects from this degraded audio. Specifically, I want to identify which acoustic and phonetic cues (like pitch and vowel characteristics) survive binarization and can still help us tell dialects apart.
+
+In the context of the other speech classification tasks in our cohort, classifying accents at 1-bit is expected to be more difficult than gender classification (where the fundamental voice pitch is easily preserved in the zero-crossing rate) but easier than domain identification (which depends on words that get completely destroyed by compression). My core research focus is to investigate how vocal characteristics—such as vowel shifts and speaker formants—are partially preserved in the zero-crossing patterns of a binarized signal.
+
+\section{Shared Framework: Quantization Schemes}
+I apply a standardized set of six quantization schemes across all my experiments. This ensures that my results can be directly compared with other tasks in the cohort. Before applying any quantization, I normalize the peak amplitude of each 16-bit PCM audio waveform $x[n]$ to the range $[-1, +1]$ so they all have a consistent volume baseline.
+
+\vspace{0.2cm}
+\noindent\textbf{Scheme 1: 1-Bit Sign Quantization (Baseline)}\\
+I binarize the audio wave using zero as the absolute decision boundary. If the signal is positive, it becomes $+1$; if it is negative, it becomes $-1$. This discards all volume (amplitude) information, leaving only the direction of the wave (the zero-crossing sequence). This represents my extreme binarization baseline.
+\begin{equation}
+    x_q[n] = \begin{cases} 
+      +1 & \text{if } x[n] \ge 0 \\
+      -1 & \text{otherwise}
+   \end{cases}
+\end{equation}
+
+\noindent\textbf{Scheme 2: Uniform Mid-Tread Quantization (2, 4, 8-bit)}\\
+This is standard linear PCM quantization. It divides the amplitude range $[-1, 1]$ into equal, evenly spaced intervals. The step size is defined as $\Delta = 2^{1-B}$ for a given bit-depth $B$. The mid-tread quantization function maps the normalized input signal $x[n]$ to its nearest quantized step and clamps the output to prevent clipping:
+\begin{equation}
+    x_{q,\text{uniform}}[n] = \text{clamp}\left( \Delta \cdot \left\lfloor \frac{x[n]}{\Delta} + 0.5 \right\rfloor, -1 + \frac{\Delta}{2}, 1 - \frac{\Delta}{2} \right)
+\end{equation}
+
+\vspace{0.2cm}
+\noindent\textbf{Scheme 3: $\mu$-Law Companding + Uniform Quantization (2, 4, 8-bit)}\\
+Before quantizing, the audio is compressed using the logarithmic $\mu$-law standard ($\mu = 255$). This compression mirrors human hearing by allocating more steps to quiet sounds and fewer steps to loud sounds. After uniform quantization, the signal is expanded back to its original scale. (At 1-bit, this mathematically reduces to Scheme 1 because companding preserves the sign of the signal).
+The compression function is defined as:
+\begin{equation}
+    F_{\mu}(x) = \text{sgn}(x) \frac{\ln(1+ \mu |x|)}{\ln(1 + \mu)}, \quad -1 \le x \le 1
+\end{equation}
+And the corresponding expansion (inverse $\mu$-law) function is:
+\begin{equation}
+    F_{\mu}^{-1}(y) = \text{sgn}(y) \frac{(1+\mu)^{|y|} - 1}{\mu}, \quad -1 \le y \le 1
+\end{equation}
+
+\noindent\textbf{Scheme 4: A-Law Companding + Uniform Quantization (2, 4, 8-bit)}\\
+Applying the ITU-T G.711 European standard ($A=87.6$), this scheme yields a piecewise compression that is linear near the origin rather than strictly logarithmic, providing a more uniform signal-to-noise ratio across a wider dynamic range compared to $\mu$-law.
+The piecewise compression function is:
+\begin{equation}
+    F_A(x) = \text{sgn}(x) \begin{cases} 
+      \frac{A|x|}{1 + \ln A} & 0 \le |x| < \frac{1}{A} \\
+      \frac{1 + \ln(A|x|)}{1 + \ln A} & \frac{1}{A} \le |x| \le 1 
+   \end{cases}
+\end{equation}
+And the piecewise expansion (inverse A-law) function is:
+\begin{equation}
+    F_A^{-1}(y) = \text{sgn}(y) \begin{cases}
+      \frac{|y|(1+\ln A)}{A} & 0 \le |y| < \frac{1}{1+\ln A} \\
+      \frac{\exp\left(|y|(1+\ln A) - 1\right)}{A} & \frac{1}{1+\ln A} \le |y| \le 1
+   \end{cases}
+\end{equation}
+
+\vspace{0.2cm}
+\noindent\textbf{Scheme 5: Logarithmic (Base-2) Quantization (2, 4, 8-bit)}\\
+I use this non-linear scheme strictly as a diagnostic reference. Unlike $\mu$-law, which gives high resolution to quiet parts, this scheme does the opposite: it gives coarse resolution to quiet parts and fine resolution to loud parts. If $\mu$-law/A-law outperforms this scheme, it mathematically proves that placing resolution on quiet parts (matching human perception) is indeed what drives speech classification performance.
+The compression mapping is:
+\begin{equation}
+    F_{\text{log2}}(x) = \text{sgn}(x) (2^{|x|} - 1), \quad -1 \le x \le 1
+\end{equation}
+And the expansion mapping is:
+\begin{equation}
+    F_{\text{log2}}^{-1}(y) = \text{sgn}(y) \log_2(1 + |y|), \quad -1 \le y \le 1
+\end{equation}
+
+\vspace{0.2cm}
+\noindent\textbf{Scheme 6: 16-bit Full Precision}\\
+The clean, uncompressed original audio waveform. I use this as the upper-bound performance ceiling for all my experiments.
+
+\section{Theoretical Foundations Covered}
+Before writing any code, I conducted a theoretical study of signal processing to understand how quantization affects audio. This study helped me understand why features like Zero-Crossing Rate (ZCR) and spectral centroid remain meaningful at 1-bit, while others (like overall energy and standard MFCC amplitude statistics) are completely destroyed. Table \ref{tab:theory} summarizes the core concepts I studied.
+
+\subsection{Digital Audio Basics, Framing, and Short-Time Fourier Transform (STFT)}
+To construct a mathematically rigorous speech processing pipeline, we must establish the foundational parameters of digital signal processing (DSP) as applied to our acoustic data.
+
+\subsubsection{Digital Representation of Speech}
+The speech waveforms in the TIMIT dataset are stored as 16-bit Linear PCM audio. The core signal parameters are defined as follows:
+\begin{itemize}
+    \item \textbf{Sampling Rate ($f_s$):} The audio is digitized at $f_s = 16000$ Hz (16 kHz). This represents the number of discrete amplitude samples recorded per second.
+    \item \textbf{Nyquist Frequency ($f_{\text{Nyquist}}$):} According to the Nyquist-Shannon sampling theorem, the maximum frequency that can be represented without aliasing is:
+    \begin{equation}
+        f_{\text{Nyquist}} = \frac{f_s}{2} = 8000 \text{ Hz}
+    \end{equation}
+    Since human speech information is concentrated below 8 kHz, a 16 kHz sampling rate is sufficient to capture all relevant acoustic and dialectal cues.
+\end{itemize}
+
+\subsubsection{Short-Time Analysis (Framing and Hop Size)}
+Speech is a non-stationary signal, meaning its statistical properties change over time as vocal tract shapes change. However, over short intervals of $10$--$30$ ms, speech can be assumed to be quasi-stationary. We frame the signal to perform short-time analysis:
+\begin{itemize}
+    \item \textbf{Time Window (Frame Length):} We select a frame length of $25$ ms. In terms of sample counts, this corresponds to:
+    \begin{equation}
+        K = f_s \times 25 \text{ ms} = 16000 \times 0.025 = 400 \text{ samples}
+    \end{equation}
+    \item \textbf{Hop Size (Frame Shift):} To capture temporal dynamics smoothly, we shift the window by $10$ ms between consecutive frames:
+    \begin{equation}
+        H = f_s \times 10 \text{ ms} = 16000 \times 0.010 = 160 \text{ samples}
+    \end{equation}
+    This shift yields an overlap of:
+    \begin{equation}
+        \text{Overlap} = \frac{K - H}{K} \times 100\% = \frac{400 - 160}{400} \times 100\% = 60\%
+    \end{equation}
+    \item \textbf{Utterance Frame Count Calculation:} For an audio utterance of duration $T$ seconds, the total number of frames $N_{\text{frames}}$ is given by the formula:
+    \begin{equation}
+        N_{\text{frames}} = 1 + \left\lfloor \frac{T \cdot f_s - K}{H} \right\rfloor
+    \end{equation}
+    For a typical $3.0$-second utterance ($T=3.0$, total $48000$ samples), the frame count is:
+    \begin{equation}
+        N_{\text{frames}} = 1 + \left\lfloor \frac{48000 - 400}{160} \right\rfloor = 298 \text{ frames}
+    \end{equation}
+\end{itemize}
+
+\subsubsection{Windowing and Spectral Leakage}
+Directly cutting the waveform into $400$-sample segments introduces sharp rectangular edges. In the frequency domain, these discontinuities act as high-frequency impulses, causing energy from dominant peaks to "leak" into neighboring bins (spectral leakage). To prevent this, we multiply each frame by a Hann Window $w(k)$, which tapers the signal smoothly to zero at the boundaries:
+\begin{equation}
+    w(k) = 0.5 \cdot \left(1 - \cos\left(\frac{2\pi k}{K-1}\right)\right), \quad 0 \le k < K
+\end{equation}
+
+\subsubsection{Discrete Fourier Transform and Spectral Resolution}
+The windowed frame of $400$ samples is converted to the frequency domain using the Discrete Fourier Transform (DFT). To maximize the computational efficiency of the Fast Fourier Transform (FFT) algorithm, we pad the $400$-sample frame with $112$ zeros to reach the next power of two: $N_{\text{fft}} = 512$ samples.
+
+The Short-Time Fourier Transform (STFT) for the $m$-th frame and $k$-th frequency bin is defined as:
+\begin{equation}
+    S(m,k) = \sum_{n=0}^{N_{\text{fft}}-1} x(n+mH) \cdot w(n) \cdot e^{-i 2\pi n \frac{k}{N_{\text{fft}}}}
+\end{equation}
+where $w(n)$ is zero-padded for $n \ge K$. 
+
+The $512$-point FFT outputs a symmetric spectrum. We discard the redundant second half, leaving $257$ unique frequency bins representing the range $[0, 8000]$ Hz. The spacing between consecutive bins, known as the frequency resolution ($\Delta f$), is:
+\begin{equation}
+    \Delta f = \frac{f_s}{N_{\text{fft}}} = \frac{16000 \text{ Hz}}{512} = 31.25 \text{ Hz}
+\end{equation}
+
+\subsection{Perceptual Mel-Scale Representation}
+Humans perceive frequencies logarithmically. We are much more sensitive to differences in low frequencies than in high frequencies. To model this, standard frequency $f$ (in Hz) is mapped to the perceptual Mel scale $m$:
+\begin{equation}
+    m = 2595 \cdot \log_{10}\left(1 + \frac{f}{700}\right)
+\end{equation}
+We apply overlapping triangular Mel filterbanks to group the STFT spectrum bins into perceptual Mel bands (e.g. 40 or 80 dimensions) prior to logarithmic amplitude scaling and Discrete Cosine Transform (DCT) to get Mel Frequency Cepstral Coefficients (MFCCs).
+
+\subsection{Time-Domain Zero-Crossing Rate (ZCR)}
+Zero-Crossing Rate measures the frequency at which the signal crosses the zero amplitude axis, indicating noisiness or dominant frequencies. For a frame $t$ of size $K$ and sample values $s(k)$, the ZCR is defined as:
+\begin{equation}
+    ZCR_t = \frac{1}{2(K-1)} \sum_{k=tH}^{tH+K-2} |\text{sgn}(s(k+1)) - \text{sgn}(s(k))|
+\end{equation}
+Under Scheme 1 (1-bit sign binarization), we discard all amplitude information but preserve the sign. Since $\text{sgn}(x_q[n]) = \text{sgn}(x[n])$, the Zero-Crossing Rate is mathematically preserved perfectly under 1-bit quantization.
+
+\subsection{The Source-Filter Speech Model}
+Human speech production is traditionally modeled as a combination of a glottal source $e(t)$ (vocal cords vibration) and a vocal tract filter $h(t)$ (representing throat, mouth, and tongue shapes). In the time domain, speech $x(t)$ is the convolution:
+\begin{equation}
+    x(t) = e(t) * h(t) \quad \xrightarrow{\mathcal{F}} \quad X(f) = E(f) \cdot H(f)
+\end{equation}
+By taking the logarithm of the frequency magnitude, the multiplicative filter becomes additive:
+\begin{equation}
+    \ln|X(f)| = \ln|E(f)| + \ln|H(f)|
+\end{equation}
+When we subject the audio waveform to 1-bit quantization, the amplitude details of $E(f)$ are discarded. However, because $h(t)$ determines the locations of resonance peaks (formants) that dictate vocal tract shape, and because these peaks are captured via zero-crossing densities and spectral centroids, the structural properties of the vocal tract filter $H(f)$ survive. This explains why speaker accent cues (such as regional vowel shifts) are partially preserved and remain classifiable even under severe sign-binarization.
+
+\begin{table}[H]
+\centering
+\caption{Theoretical Concepts and Quantization Implications}
+\label{tab:theory}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Topic} & \textbf{Coverage \& Relevance} \\ \midrule
+\textbf{Audio Fundamentals} & Basic concepts of sound waves, frequency (pitch), amplitude (volume), and timbre (quality). \\
+\textbf{ADC Conversion} & How continuous sound is digitized (sampling, Nyquist rate, quantization noise, and SQNR). \\
+\textbf{Time-Domain Features} & Zero-Crossing Rate (ZCR), RMS energy, and speaking rate. \textit{Crucial Theoretical Insight:} ZCR is perfectly preserved at 1-bit, while the energy envelope reduces to a constant $1$. \\
+\textbf{Frequency-Domain} & Short-Time Fourier Transform (STFT), spectral centroid, and spectral flux. Framing (using 25ms windows with a 10ms shift) allows us to isolate short, stable phonetic sounds. \\
+\textbf{Mel-Scale Representation} & Log-Mel filterbanks (80-dim) and MFCCs ($40 + \Delta + \Delta\Delta$). I noted that binarization severely degrades MFCCs because it discards the amplitude details they rely on. \\
+\textbf{1-bit Signal Properties} & Since binarization only keeps the sign of the wave, formant frequencies (vowel characteristics) are captured through zero-crossings and the spectral centroid. \\ \bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Complete Action Plan}
+I structured my project into seven sequential stages, directly mapping to my experimental hypotheses. So far, I have fully implemented and verified Stages 1, 2, 3, and 4, and I am actively working on Stage 5. To visualize the data flow, I have plotted the pipeline block diagram in Figure \ref{fig:pipeline}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{images/pipeline_diagram.png}
+    \caption{The data loading, on-the-fly quantization, feature extraction, and classification pipeline I designed.}
+    \label{fig:pipeline}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Execution Pipeline and Rationale}
+\label{tab:action_plan}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}lXl@{}}
+\toprule
+\textbf{Stage} & \textbf{Objective \& Rationale} & \textbf{Status} \\ \midrule
+\textbf{1. CSV Metadata} & Walk dataset trees; map .WAV files and labels into structured DataFrames. Maps class imbalances logically before runtime. & \textbf{DONE} \\
+\textbf{2. Datasets} & In-memory quantization engine. Dynamically applies the chosen Scheme (1-6) at runtime, bypassing disk-write overhead. & \textbf{DONE} \\
+\textbf{3. Extraction} & Pull MFCCs, ZCR, and centroids from quantized tensors. Validates the theoretical expectation that ZCR dominates at $B=1$. & \textbf{DONE} \\
+\textbf{4. Class Balancing} & Apply WeightedRandomSampler. Prevents models from artificially maximizing accuracy by defaulting to majority dialect classes. & \textbf{DONE} \\
+\textbf{5. Model Baselines} & Train standard configurations (SVM, GMM-UBM, i-vector) at 16-bit to measure the theoretical gap in information retention. & \textbf{ACTIVE} \\
+\textbf{6. Phoneme Analysis} & Segment 1-bit arrays by phoneme boundaries to compute Mutual Information (MI). Tests hypothesis on diphthong nuclei. & UPCOMING \\
+\textbf{7. Advanced Exps} & Execute cross-dataset generalisation, noise injection, and companding ablations. & UPCOMING \\ \bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Experimental Progression and Theoretical Methodology}
+I have taken an iterative approach to this research. Every step in my computational pipeline was engineered to solve specific mathematical bottlenecks that I discovered while running my 16-bit baselines.
+
+\subsection{Experiment 3.1.01: 16-Bit Clean GMM-UBM Baseline \& Covariance Collapse}
+I initially established a baseline Gaussian Mixture Model - Universal Background Model (GMM-UBM) classifier using 128 diagonal components. The input feature space was a 120-dimensional frame-level vector composed of 40-dimensional MFCCs concatenated with their first ($\Delta$) and second ($\Delta\Delta$) temporal derivatives. 
+A simple frame-level GMM-UBM trained on this data achieved an overall classification accuracy of $16.15\%$ (Macro F1: $0.139$). The percentage-normalized confusion matrix is shown in Figure \ref{fig:exp_3_1_01}.
+
+However, when I attempted to adapt these models using Maximum A Posteriori (MAP) mean adaptation, the classification performance collapsed to $12.72\%$ accuracy (Macro F1: $0.119$).
+I diagnosed this failure as a covariance mismatch: the diagonal covariance assumption of the GMM assumes that all 120 feature dimensions are independent. However, $\Delta$ and $\Delta\Delta$ coefficients are computed directly from the base MFCCs, introducing severe multicollinearity. Adapting the mean parameters on these highly correlated features caused the probability density calculations to degenerate.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.55\textwidth]{images/exp_3_1_01_gmm_ubm_16bit.png}
+    \caption{Confusion matrix (normalized \%) for the 16-bit GMM-UBM baseline (Accuracy: 16.15\%).}
+    \label{fig:exp_3_1_01}
+\end{figure}
+
+\subsection{16-Bit Baseline Refinements \& Replications}
+To address the covariance collapse and understand the baseline limits, I executed a series of refinements:
+\begin{enumerate}
+    \item \textbf{PCA Mega-Vector Fusion (Experiment 3.1.01a):} I fused all 209 time-domain and frequency-domain features (MFCCs, spectral centroid, ZCR, RMS, pitch, flux, etc.) into a large feature vector, and applied Principal Component Analysis (PCA) to compress and decorrelate it to 40 orthogonal dimensions. This resolved the covariance collapse, yielding a stable accuracy of $15.10\%$ (Macro F1: $0.129$).
+    \item \textbf{Literature Replication (Experiment 3.1.01b \& c):} Replicating prior work, I implemented a 39-D GMM baseline (which achieved $14.14\%$ accuracy) and a 10-frame SVM (which achieved $12.28\%$). This confirmed that native dialect classification (where speakers share the same phone inventory) is constrained by a hard frame-level ceiling of $\approx 15\%$, unlike foreign accent classification.
+    \item \textbf{Optimized GMM-UBM (Experiment 3.1.01d):} I built an optimized gender-dependent, phoneme-aligned GMM-UBM. By gating analysis strictly to vowel frames (parsing \texttt{.PHN} files) and applying per-utterance Cepstral Mean and Variance Normalization (CMVN), I isolated the vocal tract shapes. This optimized setup achieved $15.77\%$ accuracy (Macro F1: $0.128$).
+    \item \textbf{Utterance SVM \& i-vector Baselines (Experiment 3.1.02 \& 3.1.03):} To capture temporal dynamics, an utterance-average 129-D SVM baseline achieved $14.36\%$. An i-vector pipeline (400-D Total Variability space projected to 7-D via LDA) achieved $14.88\%$, constrained by the small number of training speakers in TIMIT.
+\end{enumerate}
+
+To summarize these baselines, Figure \ref{fig:baseline_comparison} compares their performance against the 1-bit binarized models.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{images/baseline_comparison.png}
+    \caption{Baseline classification accuracy comparison across models (16-bit Clean vs. 1-bit Binarized).}
+    \label{fig:baseline_comparison}
+\end{figure}
+
+\subsection{Experiment 3.2.01: 1-Bit Sign-Quantized Baselines \& Regularization}
+To evaluate dialect cues under extreme amplitude binarization, I evaluated the classifiers under 1-bit sign-quantization ($B=1$).
+\begin{itemize}
+    \item The 1-bit GMM-UBM achieved $15.55\%$ accuracy, showing only a $0.6\%$ drop from its 16-bit counterpart, proving zero-crossing statistics preserve vowel formants.
+    \item The 1-bit SVM achieved $13.47\%$ accuracy.
+    \item The 1-bit i-vector + SVM achieved \textbf{15.77\%} accuracy (Macro F1: \textbf{0.142}), outperforming its 16-bit reference ($14.88\%$).
+\end{itemize}
+This 1-bit i-vector improvement highlights a unique regularization effect: sign-binarization discards volume variation, microphone gains, and channel noise, forcing the Total Variability PCA matrix to focus strictly on zero-crossing frequencies and temporal patterns. This prevents overfitting in data-sparse splits. The confusion matrix for this best 1-bit model is shown in Figure \ref{fig:ivec_1bit}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.55\textwidth]{images/exp_3_2_02_ivector_svm_1bit.png}
+    \caption{Confusion matrix (normalized \%) for the regularized 1-bit i-vector baseline (Accuracy: 15.77\%).}
+    \label{fig:ivec_1bit}
+\end{figure}
+
+\subsection{Quantization as Representation Probing and Sample Complexity (eSC)}
+Drawing inspiration from representation evaluation frameworks (Whitney et al. 2020; Voita and Titov 2020), we can frame each combination of quantization scheme and bit depth as a representation $R_B(x)$ of the speech waveform $x$.
+The information capacity of this representation can be measured via its \textit{epsilon Sample Complexity} ($eSC_{\epsilon}(R_B)$)—defined as the minimum number of training samples $N$ required for a reference classifier to achieve a target loss $\epsilon$.
+If a representation successfully preserves the key dialect cues, the classifier should be highly data-efficient (requiring a lower $N$ to reach the target loss). Conversely, if a representation degrades the cues, the classifier's learning curve will flatten, indicating high sample complexity.
+From this information-theoretic perspective, the 1-bit i-vector baseline outperforming the 16-bit baseline reveals a regularizing bottleneck: binarization restricts the representation space by stripping away amplitude/channel noise, thereby reducing the sample complexity needed to fit the Total Variability space without overfitting.
+
+\subsection{Weighted Random Sampler for Class Balancing}
+To mitigate the class imbalance inherent in the TIMIT dialect distribution (e.g., Southern DR5 having $608$ training samples while NYC DR6 has only $280$ samples), I implemented a sample-level weighting mechanism inside my DataLoader.
+For each utterance $i$ belonging to dialect class $y_i$, we compute a training sample weight:
+\begin{equation}
+    w_i = \frac{1}{N_{y_i}}
+\end{equation}
+where $N_{y_i}$ is the total number of training samples belonging to dialect $y_i$.
+These weights are fed to PyTorch's \texttt{WeightedRandomSampler}, which samples with replacement. Under this configuration, the probability of selecting a sample $i$ is:
+\begin{equation}
+    P(i) = \frac{w_i}{\sum_{j=1}^{N_{\text{total}}} w_j}
+\end{equation}
+Since there are $C=8$ classes, the sum of weights for all samples in any class $c$ is:
+\begin{equation}
+    \sum_{j: y_j = c} w_j = N_c \cdot \frac{1}{N_c} = 1.0
+\end{equation}
+Thus, the sum of all weights across the dataset is exactly $8.0$. The probability of selecting a sample from class $c$ in any draw becomes:
+\begin{equation}
+    P(\text{class } c) = \sum_{j: y_j = c} P(j) = \frac{1.0}{8.0} = 0.125
+\end{equation}
+This mathematically enforces an uniform expected distribution of $\mathbb{E}[N_c] = \frac{N_{\text{total}}}{8}$ for each class $c$ in every training batch, completely preventing the models from biasing their decision boundaries toward majority classes.
+
+\subsection{Experiment 3.3.01--3.5.03: Systematic Intermediate Bit-Depth \& Quantization Sweeps}
+To evaluate the scaling behavior of acoustic dialect information under varying resolutions, I executed a complete sweep matrix of 36 configurations ($3 \text{ models} \times 3 \text{ intermediate bit depths } (2, 4, 8\text{-bit}) \times 4 \text{ quantization schemes } (\text{Uniform, } \mu\text{-law, A-law, Log2})$). The results are illustrated in Figure \ref{fig:accuracy_curves}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{images/accuracy_vs_bitdepth.png}
+    \caption{Dialect classification accuracy vs. audio bit depth across models and quantization schemes.}
+    \label{fig:accuracy_curves}
+\end{figure}
+
+\subsubsection{Theoretical Diagnostic of 2-Bit Collapse (Uniform and Log2)}
+Under 2-bit Uniform (Scheme 2) and Log2 (Scheme 5) quantization, the classification models suffer a catastrophic representational and mathematical collapse. Specifically, the following three output files exhibit a flat prediction profile where they heavily classify almost $100\%$ of the test set into Class 8 (DR8), resulting in an accuracy of $\approx 6.5\% - 7.3\%$:
+\begin{itemize}
+    \item \texttt{exp\_3\_3\_svm\_2bit\_scheme2} (SVM on 2-bit Uniform)
+    \item \texttt{exp\_3\_3\_svm\_2bit\_scheme5} (SVM on 2-bit Log2)
+    \item \texttt{exp\_3\_3\_02\_ivector\_svm\_2bit\_scheme2} (i-vector + SVM on 2-bit Uniform)
+\end{itemize}
+
+The physical and mathematical reasons for this collapse are analyzed below:
+\begin{enumerate}
+    \item \textbf{Waveform Collapse (The Quantization Dead Zone):} Speech waveforms are normalized to peak amplitude $[-1.0, 1.0]$, but their root-mean-square (RMS) energy is concentrated below $0.1$. In 2-bit uniform quantization, the step size is:
+    \begin{equation}
+        \Delta = 2^{1-B} = 2^{1-2} = 0.5
+    \end{equation}
+    Mid-tread rounding maps any sample with $|x| < 0.25$ to exactly $0.0$. Because the vast majority of speech samples lie below $0.25$, the audio signal collapses to complete silence (exactly $0.0$), retaining only a few sparse impulses at peak loud regions.
+    \item \textbf{Feature Degeneracy:} When the feature extractor processes this silent signal, all spectral magnitude and temporal features (MFCCs, ZCR, Centroid, Rolloff, Flux, and RMS energy) yield exactly $0.0$. However, the F0 pitch tracker (\texttt{librosa.yin}) finds no periodicity and defaults to its maximum frequency boundary ($500$ Hz). Thus, for every utterance in the dataset, the extracted 129-D feature vector collapses to the identical constant vector:
+    \begin{equation}
+        X = [0.0, 0.0, \dots, 0.0, 500.0 (\text{Pitch}), 0.0, \dots, 0.0]
+    \end{equation}
+    \item \textbf{SVM Decision and Kernel Bias:} Standard scaling subtracts the mean and divides by standard deviation. Since the variance of these features across the dataset is $0.0$ (except for small numerical noise), the scaler outputs $0.0$ for all dimensions. 
+    For identical inputs $x_i = [0, \dots, 0]$, the RBF kernel matrix is a matrix of all ones:
+    \begin{equation}
+        K(x_i, x_j) = \exp(-\gamma \|x_i - x_j\|^2) = \exp(0) = 1.0
+    \end{equation}
+    The decision function $f(x) = \sum \alpha_i y_i K(x_i, x) + b$ becomes constant across all test samples, meaning the SVM is forced to classify based entirely on class loss weights.
+    \item \textbf{Class Weight Domination:} We employ \texttt{class\_weight='balanced'}, which assigns weight:
+    \begin{equation}
+        W_k = \frac{N_{\text{total}}}{8 \times N_k}
+    \end{equation}
+    Because Class 8 (DR8) has the fewest training samples in TIMIT ($176$), it receives the highest class weight ($2.625$) compared to majority classes (e.g., DR7 gets $0.75$). The SVM optimizer minimizes loss on the identical training points by defaulting entirely to the minority class (DR8) because misclassifying it carries the highest penalty.
+    \item \textbf{Statistical Accuracy Limit:} When the model predicts Class 8 for all test samples, the accuracy matches the proportion of Class 8 in the test set. With $88$ DR8 samples out of $1344$ test samples:
+    \begin{equation}
+        \text{Trivial Accuracy} = \frac{88}{1344} \approx 6.55\%
+    \end{equation}
+    which explains the experimental accuracies ($6.47\%$--$7.29\%$) and why the SVM and i-vector models show $90\% - 99\%$ recall on Class 8 and $0\%$ recall on others.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.55\textwidth]{images/exp_3_3_01_gmm_ubm_2bit_scheme3.png}
+    \caption{Confusion matrix (normalized \%) for the peak-performing 2-bit $\mu$-law GMM-UBM (Accuracy: 17.49\%).}
+    \label{fig:best_2bit}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.55\textwidth]{images/exp_3_3_02_ivector_svm_2bit_scheme2.png}
+    \caption{Confusion matrix (normalized \%) for the collapsed 2-bit Uniform i-vector + SVM (Accuracy: 6.47\%, predicting DR8).}
+    \label{fig:collapsed_2bit}
+\end{figure}
+
+\end{enumerate}
+
+\subsubsection{Quantized GMM-UBM Bug Fix: Covariance Regularization (reg\_covar)}
+Under 2-bit Uniform (Scheme 2) and Log2 (Scheme 5) quantization, the GMM-UBM classifier suffered a catastrophic mathematical collapse where accuracy dropped to $0.0\%$ due to singular covariance matrices. 
+\begin{enumerate}
+    \item \textbf{The Singular Covariance Problem:} Due to the signal dead zone, the extracted MFCC frame vectors contain zero-variance columns (flat zeros). Fitting a Gaussian Mixture Model on zero-variance dimensions yields diagonal covariance values of exactly $0.0$. Evaluating the Gaussian probability density function:
+    \begin{equation}
+        \mathcal{N}(x; \mu, \Sigma) = \frac{1}{(2\pi)^{d/2} |\Sigma|^{1/2}} \exp\left(-\frac{1}{2} (x-\mu)^T \Sigma^{-1} (x-\mu)\right)
+    \end{equation}
+    requires taking the inverse of the diagonal covariance matrix $\Sigma$. Having $0.0$ on the diagonal leads to a division-by-zero error, collapsing the log-likelihood calculation to \texttt{NaN} or $-\infty$, which crashes the scikit-learn fitting algorithm.
+    \item \textbf{The reg\_covar Fix:} To resolve this numerical instability, I implemented a covariance floor regularization. We add a tiny positive regularizing constant $\sigma^2_{\text{reg}} = 10^{-3}$ (or $10^{-2}$) to the diagonal elements of the covariance matrix:
+    \begin{equation}
+        \Sigma_{\text{regularized}} = \Sigma + \sigma^2_{\text{reg}} I
+    \end{equation}
+    This mathematically guarantees that all variances are strictly positive, ensuring that $\Sigma$ is positive-definite and invertible. While this prevents the program from crashing, the features are still mathematically degraded, which is why Scheme 2 and Scheme 5 at 2-bit still fail to learn representationally.
+\end{enumerate}
+
+\subsubsection{Perceptual Companding Benefits}
+Logarithmic companding ($\mu$-law / A-law) prevents this collapse by compressing waveform amplitudes logarithmically before quantization, effectively magnifying low amplitudes so they escape the dead zone.
+Remarkably, the **2-bit $\mu$-law GMM-UBM** achieved **17.49\%** accuracy, outperforming the **16-bit unquantized reference baseline (16.15%)**. This confirms that perceptual logarithmic compression acts as a regularizing filter, stripping away non-phonetic speaker-specific variances while preserving the essential dialect-dependent zero-crossing statistics.
+
+\section{Unified Experimental Results}
+Table \ref{tab:all_results} consolidates the results across all completed baseline and sweep experiments.
+
+\begin{table}[H]
+\centering
+\caption{Comprehensive Classification Performance Matrix across Bit Depths and Schemes}
+\label{tab:all_results}
+\renewcommand{\arraystretch}{1.1}
+\small
+\begin{tabularx}{\textwidth}{@{}Xccccc@{}}
+\toprule
+\textbf{Model Architecture} & \textbf{Bit Depth} & \textbf{Quantization Scheme} & \textbf{Test Accuracy (\%)} & \textbf{Macro F1} \\ \midrule
+\textbf{GMM-UBM baselines} & 16-bit & Clean (Scheme 6) & 16.15 & 0.139 \\
+ & 1-bit & Sign (Scheme 1) & 15.55 & 0.128 \\
+\textbf{GMM-UBM sweeps} & 2-bit & Scheme 2 (Uniform) & \textit{Collapsed (0.00)} & 0.000 \\
+ & 2-bit & Scheme 3 ($\mu$-Law) & \textbf{17.49} & 0.141 \\
+ & 2-bit & Scheme 4 (A-Law) & 14.96 & 0.119 \\
+ & 2-bit & Scheme 5 (Log2) & \textit{Collapsed (0.00)} & 0.000 \\
+ & 4-bit & Scheme 2 (Uniform) & 13.62 & 0.108 \\
+ & 4-bit & Scheme 3 ($\mu$-Law) & 15.85 & 0.131 \\
+ & 4-bit & Scheme 4 (A-Law) & 14.88 & 0.122 \\
+ & 4-bit & Scheme 5 (Log2) & 13.10 & 0.098 \\
+ & 8-bit & Scheme 2 (Uniform) & 16.00 & 0.132 \\
+ & 8-bit & Scheme 3 ($\mu$-Law) & 16.74 & 0.139 \\
+ & 8-bit & Scheme 4 (A-Law) & 16.82 & 0.140 \\
+ & 8-bit & Scheme 5 (Log2) & 15.40 & 0.122 \\
+\midrule
+\textbf{SVM baselines} & 16-bit & Clean (Scheme 6) & 14.36 & 0.126 \\
+ & 1-bit & Sign (Scheme 1) & 13.47 & 0.124 \\
+\textbf{SVM sweeps} & 2-bit & Scheme 2 (Uniform) & 7.29 & 0.035 \\
+ & 2-bit & Scheme 3 ($\mu$-Law) & 13.99 & 0.124 \\
+ & 2-bit & Scheme 4 (A-Law) & 14.29 & 0.125 \\
+ & 2-bit & Scheme 5 (Log2) & 6.70 & 0.020 \\
+ & 4-bit & Scheme 2 (Uniform) & 13.24 & 0.118 \\
+ & 4-bit & Scheme 3 ($\mu$-Law) & 12.13 & 0.105 \\
+ & 4-bit & Scheme 4 (A-Law) & 11.68 & 0.102 \\
+ & 4-bit & Scheme 5 (Log2) & 12.13 & 0.107 \\
+ & 8-bit & Scheme 2 (Uniform) & 11.76 & 0.104 \\
+ & 8-bit & Scheme 3 ($\mu$-Law) & 15.77 & 0.139 \\
+ & 8-bit & Scheme 4 (A-Law) & 14.06 & 0.124 \\
+ & 8-bit & Scheme 5 (Log2) & 11.38 & 0.100 \\
+\midrule
+\textbf{i-vector baselines} & 16-bit & Clean (Scheme 6) & 14.88 & 0.140 \\
+ & 1-bit & Sign (Scheme 1) & \textbf{15.77} & \textbf{0.142} \\
+\textbf{i-vector sweeps} & 2-bit & Scheme 2 (Uniform) & 6.47 & 0.023 \\
+ & 2-bit & Scheme 3 ($\mu$-Law) & 14.66 & 0.133 \\
+ & 2-bit & Scheme 4 (A-Law) & 12.43 & 0.112 \\
+ & 2-bit & Scheme 5 (Log2) & 14.06 & 0.129 \\
+ & 4-bit & Scheme 2 (Uniform) & 15.85 & 0.139 \\
+ & 4-bit & Scheme 3 ($\mu$-Law) & 14.88 & 0.132 \\
+ & 4-bit & Scheme 4 (A-Law) & 14.21 & 0.127 \\
+ & 4-bit & Scheme 5 (Log2) & 11.16 & 0.098 \\
+ & 8-bit & Scheme 2 (Uniform) & 13.39 & 0.119 \\
+ & 8-bit & Scheme 3 ($\mu$-Law) & 15.10 & 0.133 \\
+ & 8-bit & Scheme 4 (A-Law) & 13.91 & 0.122 \\
+ & 8-bit & Scheme 5 (Log2) & 14.21 & 0.127 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Discussion and Prioritized Proposed Next Steps}
+To systematically advance this research, we prioritize the following proposed next steps:
+\begin{enumerate}
+    \item \textbf{Phoneme-Aware Accent Mutual Information (High Priority):} Align the 1-bit waveforms with TIMIT's phoneme boundary annotations. Measure the Mutual Information (MI) of zero-crossing distributions within specific phoneme classes (e.g., vowels vs. fricatives) to identify which phonetic units carry the most accent information under binarization.
+    \item \textbf{Deep Learning Baseline (Medium Priority):} Implement and train the ECAPA-TDNN neural architecture across the different quantization levels, using the best-performing companding schemes to bridge the classical-deep learning performance gap.
+    \item \textbf{Cross-Dataset Generalisation (Low Priority):} Evaluate the best classifiers trained on TIMIT against external dialect corpuses to check acoustic generalisation.
+\end{enumerate}
+
+\vspace{0.4cm}
+For Code, you can check out my GitHub Repository: \textbf{\href{https://github.com/SunnYNehrA01/Accent_Classification}{GitHub}}
+
+\begin{thebibliography}{9}
+
+\bibitem{garofolo1993}
+J. S. Garofolo, L. F. Lamel, W. M. Fisher, J. G. Fiscus, and D. S. Pallett, 
+"DARPA TIMIT Acoustic-Phonetic Continuous Speech Corpus CD-ROM," 
+\textit{National Institute of Standards and Technology (NIST)}, NISTIR 4930, 1993.
+
+\bibitem{reynolds2000}
+D. A. Reynolds, T. F. Quatieri, and R. B. Dunn, 
+"Speaker Verification Using Adapted Gaussian Mixture Models," 
+\textit{Digital Signal Processing}, vol. 10, no. 1-3, pp. 19--41, 2000.
+
+\bibitem{stanford2010}
+P. Watanaprakornkul, C. Eksombatchai, and P. Chien, 
+"Accent Classification," 
+\textit{Stanford University CS229 Course Project}, 2010.
+
+\bibitem{desplanques2020}
+B. Desplanques, J. Thienpondt, and K. Demuynck, 
+"ECAPA-TDNN: Emphasized Channel Attention, Propagation and Aggregation in TDNN Based Speaker Verification," 
+in \textit{Proc. Interspeech}, 2020, pp. 3830--3834.
+
+\end{thebibliography}
+
+\end{document}

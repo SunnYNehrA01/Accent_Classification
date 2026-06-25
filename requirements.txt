@@ -14,9 +14,11 @@ scikit-learn
 
 # Audio Processing (Upgraded for Python 3.13 fixes)
 librosa>=0.10.1
+torchcrepe
 setuptools
 
 # Visualization & Utilities
 tqdm
 matplotlib
 seaborn
+tabulate
